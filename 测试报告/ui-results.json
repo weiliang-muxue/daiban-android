@@ -160,6 +160,10 @@
     "status": "PASS"
   },
   {
+    "name": "窄屏长字段上下排列，相关随想与全部可见标签没有交叠",
+    "status": "PASS"
+  },
+  {
     "name": "新版手机截图",
     "status": "PASS"
   }

@@ -303,6 +303,10 @@ svg { display: block; }
 .field input:focus, .field textarea:focus { border-color: var(--primary); }
 .field textarea { resize: none; }
 .field-row { display: flex; gap: 10px; }
+@media (max-width: 480px) {
+  #taskForm .field-row { flex-direction: column; gap: 14px; }
+  #taskForm .field { gap: 8px; }
+}
 .field-suggestions { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
 .field-suggestions:empty { display: none; }
 .field-suggestions button { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 36px; padding: 7px 10px; border-radius: 7px; background: var(--primary-soft); color: var(--primary); font-size: 12px; }

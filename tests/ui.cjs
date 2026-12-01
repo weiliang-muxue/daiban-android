@@ -240,8 +240,21 @@ async function main(){
   await p.locator('.task-title').click();assert.equal(await p.locator('#fExpectedAt').inputValue(),'2026-12-02');assert.equal(await p.locator('#fExpectedAt').getAttribute('type'),'date');
   await p.locator('#fExpectedAt').fill('2027-01-01');await save(p);await p.reload();assert.equal((await tasks(p))[0].expectedAt,'2027-01-01');await p.locator('.task-title').click();assert.equal(await p.locator('#fExpectedAt').inputValue(),'2027-01-01');
  },[sample({expectedAt:'2026-12-02T01:36'})]);
+ await check('窄屏长字段上下排列，相关随想与全部可见标签没有交叠',async p=>{
+  await p.locator('.task-title').click();await p.locator('#taskSheet').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  await p.locator('#fTitle').fill('长标题'.repeat(20));await p.locator('#fNote').fill('详细任务描述'.repeat(20));await p.locator('#fCategory').fill('长分类'.repeat(10));await p.locator('#fVendor').fill('长厂商'.repeat(20));await p.locator('#fAssignee').fill('负责人'.repeat(20));
+  for(const width of [393,320]){
+   await p.setViewportSize({width,height:852});await p.clock.runFor(200);
+   const result=await p.evaluate(()=>{
+    const vendor=document.getElementById('fVendor').getBoundingClientRect(),owner=document.getElementById('fAssignee').getBoundingClientRect();
+    const labels=[...document.querySelectorAll('#taskForm .field-label')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent,rect:e.getBoundingClientRect()}));const overlaps=[];
+    for(let a=0;a<labels.length;a++)for(let b=a+1;b<labels.length;b++){const x=labels[a].rect,y=labels[b].rect;if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>.5&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>.5)overlaps.push([labels[a].text,labels[b].text]);}
+    return {overlaps,stacked:owner.top>vendor.bottom,overflow:document.documentElement.scrollWidth>innerWidth};
+   });assert.deepEqual(result,{overlaps:[],stacked:true,overflow:false});
+  }
+ },[sample()],393,[ideaSample]);
  await check('新版手机截图',async p=>{
-  const dir=path.join(__dirname,'../预览/v1.4.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
+  const dir=path.join(__dirname,'../预览/v1.5.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
   await shot('今日分类');await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('#sheetClose').click();
   await p.locator('[data-nav=stats]').click();await shot('统计总览');await p.locator('#statsAdvanced > summary').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');

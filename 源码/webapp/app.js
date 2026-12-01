@@ -420,6 +420,7 @@
   function renderLinkedIdeas() {
     const list=ideas.filter(i=>i.taskId===state.editingId).slice().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
     const el=document.getElementById('linkedIdeas');el.hidden=!list.length;
+    if(!list.length){el.replaceChildren();return;}
     el.innerHTML='<span class="field-label">相关随想 · '+list.length+'</span>'+list.map(i=>'<button type="button" data-linked-idea="'+i.id+'">'+escapeHtml(i.content.split('\n')[0])+'</button>').join('');
   }
   function openIdea(idea, taskId) {
