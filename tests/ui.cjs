@@ -28,6 +28,7 @@ async function main(){
  }
  const tasks=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('daily_tasks_v1')));
  const save=async p=>{await p.locator('#btnSave').click();await p.locator('#taskSheet').waitFor({state:'hidden'});};
+ const openStats=async p=>{await p.locator('[data-nav=stats]').click();await p.locator('#statsAdvanced > summary').click();};
  const summary=(p,k)=>p.locator(`[data-summary=${k}] .num`).innerText();
  async function swipe(p,dx=-140,dy=0,touch=false){
   const card=p.locator('.task-card,.idea-card').first();await card.scrollIntoViewIfNeeded();const box=await card.boundingBox();
@@ -41,7 +42,7 @@ async function main(){
  }
  await check('首次启动空白，表单仅一个可填时间且去掉重复/子任务/进度条',async p=>{
   assert.match(await p.locator('#main').innerText(),/还没有任务/);await p.locator('#fab').click();
-  assert.equal(await p.locator('#taskForm input[type=datetime-local]').count(),1);assert.equal(await p.locator('#taskForm input[type=date],#taskForm input[type=time],#taskForm input[type=range]').count(),0);
+  assert.equal(await p.locator('#taskForm input[type=datetime-local]').count(),1);assert.equal(await p.locator('#taskForm input[type=time],#taskForm input[type=range]').count(),0);
   assert.equal(await p.locator('#repeatChips,#subtaskList').count(),0);assert.equal(await p.locator('#fDone').getAttribute('type'),'checkbox');
  });
  await check('分类创建、任务业务字段、自动提出时间与重启持久化',async p=>{
@@ -76,21 +77,21 @@ async function main(){
   await p.locator('[data-filter=done]').click();assert.equal(await p.locator('.task-card').count(),1);
  },[sample({title:'高优先',priority:'high'}),sample({id:'b',title:'已完成',done:true}),sample({id:'c',category:'门禁'})]);
  await check('跨天默认汇总全部日期，日期范围含起止日且支持无截止时间',async p=>{
-  await p.locator('[data-nav=stats]').click();assert.equal(await summary(p,'total'),'4');assert.equal(await summary(p,'overdue'),'1');
+  await openStats(p);assert.equal(await summary(p,'total'),'4');assert.equal(await summary(p,'overdue'),'1');
   await p.locator('#statsFrom').fill('2026-12-01');await p.locator('#statsTo').fill('2026-12-02');assert.equal(await summary(p,'total'),'3');
   await p.locator('#statsBasis').selectOption('expectedAt');assert.equal(await summary(p,'total'),'2');
   await p.locator('#statsFrom').fill('2026-12-03');assert.match(await p.locator('[role=alert]').innerText(),/开始日期不能/);assert.equal((await tasks(p)).length,4);
  },cohort);
  await check('厂商/负责人交叉过滤与联合分组，点击分组查看明细',async p=>{
-  await p.locator('[data-nav=stats]').click();await p.locator('#statsGroup').selectOption('vendorAssignee');assert.equal(await p.locator('tbody tr').count(),4);
+  await openStats(p);await p.locator('#statsGroup').selectOption('vendorAssignee');assert.equal(await p.locator('tbody tr').count(),4);
   await p.locator('#stats-vendor').selectOption('v:厂商甲');assert.equal(await summary(p,'total'),'2');
   await p.locator('#stats-assignee').selectOption('v:张三');assert.equal(await summary(p,'total'),'1');assert.equal(await p.locator('.stats-details .task-card').count(),1);
   await p.locator('[data-act=reset-stats]').click();await p.locator('#statsGroup').selectOption('vendor');await p.getByRole('button',{name:'厂商甲',exact:true}).click();assert.equal(await summary(p,'total'),'2');
  },cohort);
  await check('跨天待办包含往日任务，逾期与提出时长显示准确',async p=>{
-  await p.locator('[data-act=cross-day]').click();assert.equal(await summary(p,'pending'),'3');assert.equal(await summary(p,'done'),'0');
+  await p.locator('[data-act=cross-day]').click();assert.equal(await p.locator('.cross-day-list .task-card').count(),3);assert.equal(await p.locator('#statsAdvanced').count(),0);
   const card=p.locator('[data-open=a]');assert.match(await card.innerText(),/已提出 7天2小时/);assert.match(await card.innerText(),/逾期 1小时/);
-  await p.locator('#statsStatus').selectOption('overdue');assert.equal(await summary(p,'total'),'1');
+  await openStats(p);await p.locator('#statsStatus').selectOption('overdue');assert.equal(await summary(p,'total'),'1');
  },cohort);
  await check('搜索厂商或负责人直接打开查看编辑',async p=>{
   await p.locator('#btnSearch').click();await p.locator('#searchInput').fill('张三');await p.locator('[data-search-id]').click();assert.equal(await p.locator('#fAssignee').inputValue(),'张三');assert.equal(await p.locator('#taskSheet').isVisible(),true);
@@ -108,17 +109,17 @@ async function main(){
  await check('设置说明只留最后一句，日周月与深色及小屏布局正常',async p=>{
   await p.locator('[data-view=week]').click();assert.equal(await p.locator('.day-cell').count(),7);await p.locator('[data-view=month]').click();assert.equal(await p.locator('.month-day').count(),42);
   await p.locator('[data-nav=settings]').click();const about=await p.locator('.about-card').innerText();assert.match(about,/卸载会删除本地数据，请定期导出备份。/);assert.doesNotMatch(about,/版本|离线使用|时间仅用于/);
-  await p.locator('[data-val=dark]').click();await p.locator('[data-nav=stats]').click();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.locator('[data-val=dark]').click();await openStats(p);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.locator('[data-nav=tasks]').click();await p.locator('[data-view=day]').click();await p.locator('#fab').click();assert.ok(await p.evaluate(()=>document.getElementById('taskSheet').scrollWidth<=innerWidth));
  },cohort,320);
  await check('跨年日期筛选与厂商负责人合并统计准确',async p=>{
-  await p.locator('[data-nav=stats]').click();await p.locator('#statsFrom').fill('2026-12-28');await p.locator('#statsTo').fill('2027-01-05');
+  await openStats(p);await p.locator('#statsFrom').fill('2026-12-28');await p.locator('#statsTo').fill('2027-01-05');
   await p.locator('#statsGroup').selectOption('vendorAssignee');assert.equal(await summary(p,'total'),'2');assert.equal(await summary(p,'done'),'1');assert.equal(await p.locator('tbody tr').count(),1);
   await p.locator('#stats-vendor').selectOption('v:厂商甲');await p.locator('#stats-assignee').selectOption('v:张三');assert.equal(await summary(p,'total'),'2');
   await p.locator('[data-range=year]').click();assert.equal(await p.locator('#statsFrom').inputValue(),'2026-01-01');assert.equal(await p.locator('#statsTo').inputValue(),'2026-12-31');assert.equal(await summary(p,'total'),'1');
  },[sample({id:'lastYear',proposedAt:'2026-12-28T00:00'}),sample({id:'nextYear',proposedAt:'2027-01-05T23:59',done:true}),sample({id:'outside',proposedAt:'2027-01-06T00:00'})]);
  await check('跨周跨月快捷范围支持完整周期',async p=>{
-  await p.locator('[data-nav=stats]').click();await p.locator('[data-range=week]').click();assert.equal(await p.locator('#statsFrom').inputValue(),'2026-11-30');assert.equal(await p.locator('#statsTo').inputValue(),'2026-12-06');assert.equal(await summary(p,'total'),'3');
+  await openStats(p);await p.locator('[data-range=week]').click();assert.equal(await p.locator('#statsFrom').inputValue(),'2026-11-30');assert.equal(await p.locator('#statsTo').inputValue(),'2026-12-06');assert.equal(await summary(p,'total'),'3');
   await p.locator('[data-range=month]').click();assert.equal(await p.locator('#statsFrom').inputValue(),'2026-12-01');assert.equal(await p.locator('#statsTo').inputValue(),'2026-12-31');assert.equal(await summary(p,'total'),'3');
  },cohort);
  await check('保存按钮始终可见，弹层没有虚假拖动手柄',async p=>{
@@ -145,7 +146,7 @@ async function main(){
   await fs.mkdir(path.join(__dirname,'../.local'),{recursive:true});await fs.writeFile(path.join(__dirname,'../.local/ui-pending.xlsx'),file);
  },cohort);
  await check('按日期厂商负责人筛选导出，与统计数量和当前分组一致',async p=>{
-  await p.locator('[data-nav=stats]').click();await p.locator('#statsFrom').fill('2026-12-01');await p.locator('#statsTo').fill('2026-12-02');await p.locator('#stats-vendor').selectOption('v:厂商甲');await p.locator('#stats-assignee').selectOption('v:李四');await p.locator('#statsGroup').selectOption('assignee');assert.equal(await summary(p,'total'),'1');
+  await openStats(p);await p.locator('#statsFrom').fill('2026-12-01');await p.locator('#statsTo').fill('2026-12-02');await p.locator('#stats-vendor').selectOption('v:厂商甲');await p.locator('#stats-assignee').selectOption('v:李四');await p.locator('#statsGroup').selectOption('assignee');assert.equal(await summary(p,'total'),'1');
   const pending=p.waitForEvent('download');await p.locator('[data-act=export-filtered]').click();const file=readWorkbook(await fs.readFile(await(await pending).path()));assert.match(file['xl/worksheets/sheet1.xml'],/共 1 条/);assert.match(file['xl/worksheets/sheet1.xml'],/门禁联调/);assert.doesNotMatch(file['xl/worksheets/sheet1.xml'],/处理网络故障/);assert.match(file['xl/worksheets/sheet2.xml'],/负责人/);assert.match(file['xl/worksheets/sheet2.xml'],/李四/);
   await p.locator('#statsFrom').fill('2027-01-01');assert.equal(await p.locator('[data-act=export-filtered]').isDisabled(),true);
  },cohort);
@@ -157,12 +158,12 @@ async function main(){
  await check('独立随想新增编辑重启保留，没有完成或截止字段且不增加任务数',async p=>{
   await p.locator('[data-nav=ideas]').click();await p.locator('#fab').click();assert.equal(await p.locator('#ideaForm input[type=checkbox],#ideaForm input[type=datetime-local]').count(),0);
   await p.locator('#iContent').fill('想到一个新方案\n先记录，后面再研究');await p.locator('#saveIdea').click();assert.equal((await tasks(p)).length,0);assert.equal((await ideas(p)).length,1);assert.equal((await ideas(p))[0].taskId,'');
-  await p.locator('.idea-card').click();await p.locator('#iContent').fill('补充后的思路');await p.locator('#saveIdea').click();await p.reload();await p.locator('[data-nav=ideas]').click();assert.match(await p.locator('.idea-card').innerText(),/补充后的思路/);await p.locator('[data-nav=stats]').click();assert.equal(await summary(p,'total'),'0');
+  await p.locator('.idea-content').click();await p.locator('#iContent').fill('补充后的思路');await p.locator('#saveIdea').click();await p.reload();await p.locator('[data-nav=ideas]').click();assert.match(await p.locator('.idea-card').innerText(),/补充后的思路/);await openStats(p);assert.equal(await summary(p,'total'),'0');
  });
  await check('任务内记随想自动关联，保存返回原任务且不丢失未保存的任务编辑',async p=>{
   await p.locator('.task-title').click();await p.locator('#fTitle').fill('还未保存的任务标题');await p.locator('#btnTaskIdea').click();assert.equal(await p.locator('#iTask').inputValue(),'a');await p.locator('#iContent').fill('任务衍生的思路');await p.locator('#saveIdea').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#fTitle').inputValue(),'还未保存的任务标题');assert.match(await p.locator('#linkedIdeas').innerText(),/任务衍生的思路/);
   assert.equal((await ideas(p))[0].taskTitle,'处理网络故障');assert.equal((await tasks(p))[0].title,'处理网络故障');await p.locator('[data-linked-idea]').click();await p.locator('#viewIdeaTask').click();assert.equal(await p.locator('#fTitle').inputValue(),'还未保存的任务标题');await p.locator('#sheetClose').click();
-  await p.locator('[data-nav=stats]').click();assert.equal(await summary(p,'total'),'1');assert.equal(await summary(p,'done'),'0');
+  await openStats(p);assert.equal(await summary(p,'total'),'1');assert.equal(await summary(p,'done'),'0');
  },[sample()]);
  await check('删除任务保留随想和原任务名称，任务撤销后重新关联',async p=>{
   await swipe(p);assert.equal((await tasks(p)).length,0);assert.equal((await ideas(p)).length,1);await p.locator('[data-nav=ideas]').click();assert.match(await p.locator('.idea-related').innerText(),/处理网络故障（已删除）/);
@@ -178,15 +179,34 @@ async function main(){
   await p.evaluate(json=>window.receiveBackup(json),JSON.stringify({...data,ideas:[{...ideaSample,content:'从备份恢复的想法'}]}));assert.equal((await ideas(p))[0].content,'从备份恢复的想法');assert.equal((await tasks(p))[0].id,'a');
  },[sample()],393,[ideaSample]);
  await check('随想保存失败不假装成功，导入随想失败时回滚任务和设置',async p=>{
-  await p.locator('[data-nav=ideas]').click();await p.locator('.idea-card').click();await p.locator('#iContent').fill('不能写入的修改');await p.evaluate(()=>{window.originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='daily_ideas_v1')throw new DOMException('full','QuotaExceededError');return window.originalSetItem.call(this,k,v);};});p.on('dialog',d=>d.accept());await p.locator('#saveIdea').click();assert.equal(await p.locator('#ideaSheet').isVisible(),true);assert.equal((await ideas(p))[0].content,ideaSample.content);await p.locator('#ideaClose').click();
+  await p.locator('[data-nav=ideas]').click();await p.locator('.idea-content').click();await p.locator('#iContent').fill('不能写入的修改');await p.evaluate(()=>{window.originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='daily_ideas_v1')throw new DOMException('full','QuotaExceededError');return window.originalSetItem.call(this,k,v);};});p.on('dialog',d=>d.accept());await p.locator('#saveIdea').click();assert.equal(await p.locator('#ideaSheet').isVisible(),true);assert.equal((await ideas(p))[0].content,ideaSample.content);await p.locator('#ideaClose').click();
   await p.locator('[data-nav=settings]').click();await p.evaluate(json=>window.receiveBackup(json),JSON.stringify({version:3,tasks:[sample({id:'other'})],ideas:[{...ideaSample,id:'newIdea'}],settings:{theme:'dark'}}));assert.equal((await tasks(p)).length,1);assert.equal((await tasks(p))[0].id,'a');assert.equal((await ideas(p)).length,1);
  },[sample()],393,[ideaSample]);
+ await check('记录日期可在表单直接选择未来或补录过去，提出时间保持原值',async p=>{
+  await p.locator('#fab').click();assert.equal(await p.locator('#fRecordDate').inputValue(),'2026-12-02');await p.locator('#fTitle').fill('未来安排');await p.locator('#fRecordDate').fill('2026-12-10');await save(p);assert.equal((await tasks(p))[0].date,'2026-12-10');const proposed=(await tasks(p))[0].proposedAt;
+  await p.locator('.task-title').click();await p.locator('#fRecordDate').fill('2026-11-30');await save(p);assert.equal((await tasks(p))[0].date,'2026-11-30');assert.equal((await tasks(p))[0].proposedAt,proposed);
+ });
+ await check('统计首屏显示指标，高级筛选默认折叠且调整条件不意外收起',async p=>{
+  await p.locator('[data-nav=stats]').click();assert.equal(await p.locator('#statsAdvanced').getAttribute('open'),null);assert.ok(await p.locator('[data-summary=total]').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight-60));
+  await p.locator('[data-range=month]').click();assert.equal(await summary(p,'total'),'3');await p.locator('#statsAdvanced > summary').click();await p.locator('#stats-vendor').selectOption('v:厂商甲');assert.equal(await p.locator('#statsAdvanced').getAttribute('open'),'');assert.equal(await summary(p,'total'),'1');
+ },cohort);
+ await check('当前列表导出精确应用记录日期、分类和完成筛选',async p=>{
+  await p.locator('[data-category="网络"]').click();await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.task-card').count(),1);
+  const pending=p.waitForEvent('download');await p.locator('[data-act=export-current]').click();const d=await pending;assert.match(d.suggestedFilename(),/^当前列表任务表格/);const xml=readWorkbook(await fs.readFile(await d.path()))['xl/worksheets/sheet1.xml'];assert.match(xml,/共 1 条/);assert.match(xml,/当前待办/);assert.doesNotMatch(xml,/昨天任务|已经完成|其他模块/);
+ },[sample({title:'当前待办'}),sample({id:'b',title:'已经完成',done:true}),sample({id:'c',title:'昨天任务',date:'2026-12-01'}),sample({id:'d',title:'其他模块',category:'门禁'})]);
+ await check('卡片精简描述并提供44像素勾选区，随想关联标签直接打开任务',async p=>{
+  assert.equal(await p.locator('.task-note,.task-timing').count(),0);const box=await p.locator('.task-check').boundingBox();assert.ok(box.width>=44&&box.height>=44);await p.locator('.task-title').click();assert.equal(await p.locator('#fNote').inputValue(),'详细内容在详情中');await p.locator('#sheetClose').click();
+  await p.locator('[data-nav=ideas]').click();await p.locator('[data-idea-task=a]').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#ideaSheet').isHidden(),true);
+ },[sample({note:'详细内容在详情中'})],393,[ideaSample]);
+ await check('删除后的撤销窗口延长到30秒',async p=>{
+  await swipe(p);await p.clock.fastForward(20000);assert.equal(await p.locator('#undoBar').isVisible(),true);await p.locator('#undoDelete').click();assert.equal((await tasks(p)).length,1);await swipe(p);await p.clock.fastForward(31000);assert.equal(await p.locator('#undoBar').isHidden(),true);
+ },[sample()]);
  await check('新版手机截图',async p=>{
-  const dir=path.join(__dirname,'../预览/v1.2.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
+  const dir=path.join(__dirname,'../预览/v1.3.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
   await shot('今日分类');await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('#sheetClose').click();
-  await p.locator('[data-nav=stats]').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
+  await p.locator('[data-nav=stats]').click();await shot('统计总览');await p.locator('#statsAdvanced > summary').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');
-  await p.locator('[data-nav=settings]').click();await p.locator('[data-val=light]').click();await p.locator('[data-nav=ideas]').click();await shot('随想');await p.locator('.idea-card').first().click();await shot('随想编辑');
+  await p.locator('[data-nav=settings]').click();await p.locator('[data-val=light]').click();await p.locator('[data-nav=ideas]').click();await shot('随想');await p.locator('.idea-content').first().click();await shot('随想编辑');
  },cohort.map(t=>({...t,date:'2026-12-02'})),393,[ideaSample,{...ideaSample,id:'i2',content:'不同厂商的问题能否整理成一份排查清单？',taskId:'',taskTitle:''}]);
  await browser.close();server.close();await fs.mkdir(path.join(__dirname,'../测试报告'),{recursive:true});await fs.writeFile(path.join(__dirname,'../测试报告/ui-results.json'),JSON.stringify(results,null,2));
  if(results.some(x=>x.status==='FAIL'))process.exitCode=1;

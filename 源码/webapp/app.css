@@ -431,3 +431,19 @@ html[data-theme=light] { color-scheme: light; }
 #iContent { min-height: 150px; }
 #ideaSearch { width: 100%; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
 #ideaClose { font-size: 26px; line-height: 1; }
+.record-date-picker { position: relative; display: block; width: fit-content; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--primary); background: var(--surface-2); }
+.record-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.record-date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.task-check { position: relative; width: 44px; height: 44px; flex: 0 0 44px; margin: -4px 0 0 -4px; border: 0; border-radius: 11px; background: var(--surface-2); color: transparent; }
+.task-check::before { content: ''; position: absolute; width: 28px; height: 28px; border: 2px solid var(--text-3); border-radius: 8px; pointer-events: none; }
+.task-check.done::before { border-color: currentColor; }
+.task-check svg { width: 26px; height: 26px; position: relative; }
+.task-compact-time { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-top: 8px; }
+.gesture-hint { font-size: 13px; color: var(--text-2); margin: 12px 0; }
+.stats-advanced { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin: 12px 0; }
+.stats-advanced > summary { padding: 14px; cursor: pointer; font-size: 14px; color: var(--primary); }
+.stats-advanced .stats-controls { padding: 0 14px 14px; }
+.stats-export { margin: 0 0 16px; }
+.cross-day-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.list-export { display: block; width: 100%; padding: 14px; margin: 16px 0 68px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--primary); font-size: 14px; }
+.idea-related-button { display: block; text-align: left; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; font-size: 13px; }
