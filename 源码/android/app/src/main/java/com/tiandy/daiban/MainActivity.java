@@ -1,6 +1,7 @@
 package com.tiandy.daiban;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.Color;
@@ -8,6 +9,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.JsPromptResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -15,6 +18,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.widget.EditText;
+import android.util.Base64;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -28,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 /** Offline WebView; native document picker provides permission-free JSON backups. */
 public class MainActivity extends Activity {
     private static final int EXPORT = 41, IMPORT = 42, LIMIT = 5 * 1024 * 1024;
+    private static final int SHEET_LIMIT = 20 * 1024 * 1024;
     private static final String ASSETS = "file:///android_asset/";
     private WebView webView;
     private boolean ready, picking;
@@ -56,7 +62,31 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         webView.addJavascriptInterface(new BackupBridge(), "AndroidBackup");
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("每日任务").setMessage(message)
+                    .setPositiveButton("确定", (d, w) -> result.confirm())
+                    .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("每日任务").setMessage(message)
+                    .setPositiveButton("确定", (d, w) -> result.confirm())
+                    .setNegativeButton("取消", (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+                EditText input = new EditText(MainActivity.this);
+                input.setSingleLine(true);
+                input.setText(defaultValue);
+                new AlertDialog.Builder(MainActivity.this).setTitle("每日任务").setMessage(message).setView(input)
+                    .setPositiveButton("保存", (d, w) -> result.confirm(input.getText().toString()))
+                    .setNegativeButton("取消", (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true;
@@ -73,7 +103,7 @@ public class MainActivity extends Activity {
         webView.loadUrl(ASSETS + "index.html");
     }
 
-    private File pendingExport() { return new File(getCacheDir(), "pending-backup.json"); }
+    private File pendingExport() { return new File(getCacheDir(), "pending-export.bin"); }
     private void notifyResult(String message) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
@@ -84,29 +114,45 @@ public class MainActivity extends Activity {
         if (!ready) { queuedImport = json; return; }
         webView.evaluateJavascript("window.receiveBackup(" + JSONObject.quote(json) + ")", null);
     }
+    private void saveDocument(String filename, String mime, byte[] bytes) {
+        runOnUiThread(() -> {
+            if (picking || isFinishing() || isDestroyed()) return;
+            picking = true;
+            new Thread(() -> {
+                try (FileOutputStream out = new FileOutputStream(pendingExport())) {
+                    out.write(bytes);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType(mime);
+                        intent.putExtra(Intent.EXTRA_TITLE, filename.replaceAll("[^a-zA-Z0-9\\-\\u4e00-\\u9fff.]", "_"));
+                        try { startActivityForResult(intent, EXPORT); }
+                        catch (RuntimeException ex) { picking = false; pendingExport().delete(); notifyResult("无法打开文件保存器"); }
+                    });
+                } catch (Exception e) { runOnUiThread(() -> picking = false); notifyResult("文件准备失败，请检查存储空间"); }
+            }, "prepare-export").start();
+        });
+    }
     public final class BackupBridge {
         @JavascriptInterface public void exportBackup(String filename, String json) {
             if (json == null || json.getBytes(StandardCharsets.UTF_8).length > LIMIT) {
                 notifyResult("备份过大，不能超过 5 MB"); return;
             }
-            runOnUiThread(() -> {
-                if (picking) return;
-                picking = true;
-                new Thread(() -> {
-                    try (FileOutputStream out = new FileOutputStream(pendingExport())) {
-                        out.write(json.getBytes(StandardCharsets.UTF_8));
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                            intent.addCategory(Intent.CATEGORY_OPENABLE);
-                            intent.setType("application/json");
-                            intent.putExtra(Intent.EXTRA_TITLE, filename.replaceAll("[^a-zA-Z0-9\\-\\u4e00-\\u9fff.]", "_"));
-                            try { startActivityForResult(intent, EXPORT); }
-                            catch (RuntimeException ex) { picking = false; notifyResult("无法打开文件保存器"); }
-                        });
-                    } catch (Exception e) { runOnUiThread(() -> picking = false); notifyResult("备份准备失败，请检查存储空间"); }
-                }, "prepare-backup").start();
-            });
+            if (filename == null) return;
+            saveDocument(filename, "application/json", json.getBytes(StandardCharsets.UTF_8));
+        }
+        @JavascriptInterface public void exportSpreadsheet(String filename, String encoded) {
+            if (filename == null || encoded == null || encoded.length() > ((SHEET_LIMIT + 2) / 3) * 4) {
+                notifyResult("表格过大，请缩小筛选范围"); return;
+            }
+            try {
+                byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+                if (bytes.length < 4 || bytes.length > SHEET_LIMIT || bytes[0] != 'P' || bytes[1] != 'K') {
+                    notifyResult("表格文件无效"); return;
+                }
+                saveDocument(filename, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes);
+            } catch (IllegalArgumentException e) { notifyResult("表格文件无效"); }
         }
         @JavascriptInterface public void importBackup() {
             runOnUiThread(() -> {
@@ -147,7 +193,7 @@ public class MainActivity extends Activity {
                         while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     }
                     pendingExport().delete();
-                    notifyResult("备份已保存");
+                    notifyResult("文件已保存");
                 } else {
                     try (InputStream in = getContentResolver().openInputStream(uri); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                         if (in == null) throw new IllegalStateException("No input stream");
@@ -169,7 +215,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override public void onBackPressed() {
-        webView.evaluateJavascript("(function(){for(var id of ['taskSheet','searchSheet']){var s=document.getElementById(id);if(s&&!s.hidden){document.getElementById(id==='taskSheet'?'sheetClose':'searchClose').click();return true;}}return false;})()",
+        webView.evaluateJavascript("(function(){for(var id of ['ideaSheet','taskSheet','searchSheet']){var s=document.getElementById(id);if(s&&!s.hidden){document.getElementById(id==='ideaSheet'?'ideaClose':id==='taskSheet'?'sheetClose':'searchClose').click();return true;}}return false;})()",
             value -> { if (!"true".equals(value)) finish(); });
     }
     @Override protected void onDestroy() {

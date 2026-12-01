@@ -46,6 +46,10 @@
         <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
         <span>任务</span>
       </button>
+      <button class="nav-item" data-nav="ideas">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-2H9v2zm3-20a7 7 0 0 0-4 12.7V17h8v-3.3A7 7 0 0 0 12 1zm2.8 11.1-.8.6V15h-4v-2.3l-.8-.6a5 5 0 1 1 5.6 0z"/></svg>
+        <span>随想</span>
+      </button>
       <button class="nav-item" data-nav="stats">
         <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M5 9.2h3V19H5V9.2zM10.6 5h3v14h-3V5zm5.6 8h3v6h-3v-6z"/></svg>
         <span>统计</span>
@@ -65,9 +69,9 @@
 
   <!-- 任务编辑 -->
   <section class="sheet" id="taskSheet" hidden role="dialog" aria-modal="true" aria-label="编辑任务">
-    <div class="sheet-handle"></div>
     <div class="sheet-header">
       <h2 id="sheetTitle">新建任务</h2>
+      <button class="text-btn" id="btnTaskIdea" hidden>记随想</button>
       <button class="icon-btn" id="sheetClose" aria-label="关闭">
         <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4z"/></svg>
       </button>
@@ -78,9 +82,17 @@
         <input type="text" id="fTitle" maxlength="80" placeholder="例如：完成产品方案初稿" required autocomplete="off">
       </label>
       <label class="field">
-        <span class="field-label">备注</span>
-        <textarea id="fNote" maxlength="300" rows="2" placeholder="补充说明（可选）"></textarea>
+        <span class="field-label">任务描述</span>
+        <textarea id="fNote" maxlength="2000" rows="3" placeholder="描述需求、问题现象或处理进展（可选）"></textarea>
       </label>
+      <div id="linkedIdeas" class="linked-ideas" hidden></div>
+      <label class="field"><span class="field-label">分类 / 模块</span><input id="fCategory" list="categoryOptions" maxlength="30" placeholder="例如：监控系统、门禁、网络" autocomplete="off"><datalist id="categoryOptions"></datalist></label>
+      <div class="field-row">
+        <label class="field"><span class="field-label">任务厂商</span><input id="fVendor" list="vendorOptions" maxlength="60" placeholder="填写厂商" autocomplete="off"><datalist id="vendorOptions"></datalist></label>
+        <label class="field"><span class="field-label">任务负责人</span><input id="fAssignee" list="assigneeOptions" maxlength="60" placeholder="填写负责人" autocomplete="off"><datalist id="assigneeOptions"></datalist></label>
+      </div>
+      <div class="form-created"><span id="formProposedAt"></span><small id="formAge"></small></div>
+      <label class="field"><span class="field-label">期望完成时间</span><input type="datetime-local" id="fExpectedAt" min="1900-01-01T00:00" max="9999-12-31T23:59"><small class="field-hint">用于逾期判断，不发送提醒。</small></label>
       <div class="field">
         <span class="field-label">优先级</span>
         <div class="chip-row" id="priorityChips">
@@ -89,45 +101,28 @@
           <button type="button" class="chip" data-priority="low"><i class="dot dot-low"></i>低</button>
         </div>
       </div>
-      <div class="field-row">
-        <label class="field">
-          <span class="field-label">日期</span>
-          <input type="date" id="fDate" min="1900-01-01" max="9999-12-31" required>
-        </label>
-        <label class="field">
-          <span class="field-label">时间（可选）</span>
-          <input type="time" id="fTime">
-        </label>
-      </div>
-      <div class="field">
-        <span class="field-label">重复</span>
-        <div class="chip-row" id="repeatChips">
-          <button type="button" class="chip selected" data-repeat="none">不重复</button>
-          <button type="button" class="chip" data-repeat="daily">每天</button>
-          <button type="button" class="chip" data-repeat="weekly">每周</button>
-          <button type="button" class="chip" data-repeat="monthly">每月</button>
-        </div>
-        <small class="field-hint">完成后生成下一次；月末自动取当月最后一天。</small>
-      </div>
-      <div class="field">
-        <span class="field-label">子任务</span>
-        <div class="subtask-add">
-          <input type="text" id="fSubtask" maxlength="60" placeholder="添加一个子任务后回车">
-          <button type="button" id="btnAddSubtask">添加</button>
-        </div>
-        <div class="subtask-list" id="subtaskList"></div>
-      </div>
-      <label class="field"><span class="field-label">任务进度 <output id="progressValue">0%</output></span><input type="range" id="fProgress" min="0" max="100" step="5" value="0"><small class="field-hint">有子任务时按完成数量计算；100% 自动标为完成。</small></label>
+      <label class="completion-field"><input type="checkbox" id="fDone"><span>已完成</span></label>
+    </form>
       <div class="sheet-actions">
         <button type="button" class="btn btn-ghost" id="btnDelete" hidden>删除</button>
-        <button type="submit" class="btn btn-primary" id="btnSave">保存任务</button>
+        <button type="submit" form="taskForm" class="btn btn-primary" id="btnSave">保存任务</button>
       </div>
+  </section>
+
+  <div class="sheet-backdrop idea-backdrop" id="ideaBackdrop" hidden></div>
+  <section class="sheet idea-sheet" id="ideaSheet" hidden role="dialog" aria-modal="true" aria-label="查看编辑随想">
+    <div class="sheet-header"><h2 id="ideaTitle">记随想</h2><button class="icon-btn" id="ideaClose" aria-label="关闭随想">×</button></div>
+    <form id="ideaForm" class="sheet-body">
+      <label class="field"><span class="field-label">随想内容</span><textarea id="iContent" required maxlength="10000" rows="8" placeholder="任务中想到的思路、问题、灵感，先记下来……"></textarea></label>
+      <label class="field"><span class="field-label">关联任务（可选）</span><select id="iTask"></select></label>
+      <button type="button" class="text-btn" id="viewIdeaTask" hidden>查看关联任务</button>
+      <p class="field-hint" id="ideaTime"></p>
     </form>
+    <div class="sheet-actions"><button type="button" class="btn btn-ghost" id="deleteIdea" hidden>删除</button><button type="submit" form="ideaForm" class="btn btn-primary" id="saveIdea">保存随想</button></div>
   </section>
 
   <!-- 搜索 -->
   <section class="sheet" id="searchSheet" hidden role="dialog" aria-modal="true" aria-label="搜索任务">
-    <div class="sheet-handle"></div>
     <div class="sheet-header">
       <h2>搜索任务</h2>
       <button class="icon-btn" id="searchClose" aria-label="关闭">
@@ -135,14 +130,16 @@
       </button>
     </div>
     <div class="sheet-body">
-      <input type="search" id="searchInput" placeholder="输入任务名称或备注" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="搜索任务、描述、分类、厂商或负责人" autocomplete="off">
       <div class="search-results" id="searchResults"></div>
     </div>
   </section>
 
+  <div class="undo-bar" id="undoBar" hidden role="status"><span id="undoLabel"></span><button id="undoDelete">撤销</button></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <script src="core.js"></script>
+  <script src="xlsx.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
