@@ -32,12 +32,12 @@ import java.nio.charset.StandardCharsets;
 
 /** Offline WebView; native document picker provides permission-free JSON backups. */
 public class MainActivity extends Activity {
-    private static final int EXPORT = 41, IMPORT = 42, LIMIT = 5 * 1024 * 1024;
+    private static final int EXPORT = 41, IMPORT = 42, VOICE = 43, LIMIT = 5 * 1024 * 1024;
     private static final int SHEET_LIMIT = 20 * 1024 * 1024;
     private static final String ASSETS = "file:///android_asset/";
     private WebView webView;
-    private boolean ready, picking;
-    private String queuedImport;
+    private boolean ready, picking, voiceOpen;
+    private String queuedImport, queuedVoice;
 
     // JavaScript is required by the bundled app. Navigation and non-asset requests
     // are blocked, untrusted backup values are validated, and HTML has a CSP.
@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         picking = state != null && state.getBoolean("picking");
+        voiceOpen = state != null && state.getBoolean("voiceOpen");
         webView = new WebView(this);
         setContentView(webView);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -64,6 +65,7 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         webView.addJavascriptInterface(new BackupBridge(), "AndroidBackup");
+        webView.addJavascriptInterface(new VoiceBridge(), "AndroidVoice");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
                 new AlertDialog.Builder(MainActivity.this).setTitle("每日任务").setMessage(message)
@@ -100,6 +102,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 ready = true;
                 if (queuedImport != null) { deliverImport(queuedImport); queuedImport = null; }
+                if (queuedVoice != null) { deliverVoice(queuedVoice); queuedVoice = null; }
             }
         });
         webView.loadUrl(ASSETS + "index.html");
@@ -177,8 +180,31 @@ public class MainActivity extends Activity {
             });
         }
     }
+    public final class VoiceBridge {
+        @JavascriptInterface public void open(boolean dark) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && !picking && !voiceOpen) {
+                    voiceOpen = true;
+                    startActivityForResult(new Intent(MainActivity.this, VoiceActivity.class).putExtra("dark", dark), VOICE);
+                }
+            });
+        }
+    }
+    private void deliverVoice(String text) {
+        if (!ready) { queuedVoice = text; return; }
+        webView.evaluateJavascript("window.receiveVoice(" + JSONObject.quote(text) + ")", null);
+    }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == VOICE) {
+            voiceOpen = false;
+            if (resultCode == RESULT_OK && data != null) {
+                String transcript = data.getStringExtra("transcript");
+                if (transcript != null && transcript.length() <= 10000)
+                    deliverVoice(transcript);
+            }
+            return;
+        }
         if (requestCode != EXPORT && requestCode != IMPORT) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             picking = false;
@@ -214,6 +240,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putBoolean("picking", picking);
+        out.putBoolean("voiceOpen", voiceOpen);
         super.onSaveInstanceState(out);
     }
     @Override public void onBackPressed() {
@@ -221,7 +248,7 @@ public class MainActivity extends Activity {
             value -> { if (!"true".equals(value)) finish(); });
     }
     @Override protected void onDestroy() {
-        if (webView != null) { webView.removeJavascriptInterface("AndroidBackup"); webView.destroy(); }
+        if (webView != null) { webView.removeJavascriptInterface("AndroidVoice"); webView.removeJavascriptInterface("AndroidBackup"); webView.destroy(); }
         super.onDestroy();
     }
 }

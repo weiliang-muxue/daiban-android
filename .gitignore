@@ -15,3 +15,6 @@ playwright-report/
 .env*
 exe/*v1.0.apk
 预览/*.png
+源码/android/app/libs/*.aar
+源码/android/app/src/main/assets/voice-models/
+exe/语音-*.apk

@@ -1,0 +1,27 @@
+Offline voice components and source attribution
+
+sherpa-onnx 2.0.3 — k2-fsa — Apache License 2.0
+https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3
+
+SenseVoiceSmall, sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+FunAudioLLM / Alibaba Group — FunASR Model Open Source License Agreement
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+
+pyannote segmentation-3.0 — Copyright (c) 2022 CNRS — MIT License
+https://huggingface.co/pyannote/segmentation-3.0
+
+3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced
+3D-Speaker / Alibaba Group — Apache License 2.0
+https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
+https://github.com/modelscope/3D-Speaker
+
+ONNX Runtime — Copyright (c) Microsoft Corporation — MIT License
+https://github.com/microsoft/onnxruntime
+
+Kotlin standard library 2.0.21 — JetBrains — Apache License 2.0
+https://github.com/JetBrains/kotlin/tree/v2.0.21
+
+Model tensor conversion is distributed by k2-fsa/sherpa-onnx.
+Original model names are retained here and in tools/voice-models.json.
+All inference is local. This application does not contact these source URLs.

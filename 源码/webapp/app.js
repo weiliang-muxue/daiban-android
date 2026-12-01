@@ -950,6 +950,15 @@
     } catch (err) { alert('导入失败：' + err.message); }
   }
   window.receiveBackup = importBackup;
+  document.getElementById('btnVoice').addEventListener('click', () => {
+    if (window.AndroidVoice) window.AndroidVoice.open(document.documentElement.getAttribute('data-theme') === 'dark');
+    else toast('离线语音请在语音版安卓安装包中使用');
+  });
+  window.receiveVoice = text => {
+    if (typeof text !== 'string' || text.length > 10000) return;
+    openIdea(null, state.editingId || '');
+    document.getElementById('iContent').value = text;
+  };
   window.backupResult = msg => toast(msg);
   document.getElementById('importFile').addEventListener('change', function (e) {
     const file = e.target.files[0];

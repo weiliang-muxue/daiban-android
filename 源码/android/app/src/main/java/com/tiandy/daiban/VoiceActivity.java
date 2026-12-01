@@ -1,0 +1,144 @@
+package com.tiandy.daiban;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.media.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** Separate local workspace for recordings; the ordinary task Activity stays unchanged. */
+public class VoiceActivity extends Activity {
+    private static final java.util.concurrent.atomic.AtomicBoolean ENGINE_RUNNING = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final int MIC=81, IMPORT_AUDIO=82, EXPORT_TEXT=83, IMPORT_JSON=84;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private VoiceStore store;
+    private LinearLayout page, content, controls;
+    private TextView status;
+    private Spinner speakerCount;
+    private Button record, importAudio, cancel;
+    private JSONObject selected;
+    private volatile boolean busy, cancelled, recording;
+    private AudioRecord recorder;
+    private MediaPlayer player;
+    private boolean picking;
+    private long recordStarted;
+    private int bg, fg, muted, card;
+    private String operationText="音频和文字只保存在本机。";
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state); store=new VoiceStore(this);
+        if(state!=null){picking=state.getBoolean("picking");String id=state.getString("selected");for(JSONObject r:store.list())if(r.optString("id").equals(id)){selected=r;break;}}
+        boolean dark = getIntent().getBooleanExtra("dark", (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
+        bg=Color.parseColor(dark?"#14161D":"#F6F7FA");fg=Color.parseColor(dark?"#F3F4F7":"#202638");muted=Color.parseColor(dark?"#AAB1C2":"#626C80");card=Color.parseColor(dark?"#242837":"#FFFFFF");
+        getWindow().setStatusBarColor(Color.rgb(74,103,232));getWindow().setNavigationBarColor(bg);
+        page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(10),dp(16),0);page.setBackgroundColor(bg);setContentView(page);
+        LinearLayout bar=row();bar.addView(button("‹ 返回",v->onBackPressed()));TextView title=label("离线语音",21);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(button("说明",v->help()));page.addView(bar);
+        page.addView(label("录音 / 导入 → 区分发言人 → 转写",14));
+        LinearLayout count=row();count.addView(label("发言人数",14));speakerCount=new Spinner(this);
+        speakerCount.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"自动判断","1 人","2 人","3 人","4 人","5 人","6 人","7 人","8 人"}));count.addView(speakerCount);page.addView(count);
+        controls=row();record=button("开始录音",v->{if(recording)stopRecording();else requestRecord();});importAudio=button("导入音频",v->pick(IMPORT_AUDIO,"audio/*"));cancel=button("取消处理",v->{cancelled=true;setStatus("正在取消，当前分析结束后停止；音频保留。");});
+        controls.addView(record,new LinearLayout.LayoutParams(0,-2,1));controls.addView(importAudio,new LinearLayout.LayoutParams(0,-2,1));controls.addView(cancel);cancel.setVisibility(View.GONE);page.addView(controls);
+        status=label(operationText,13);status.setPadding(0,dp(6),0,dp(10));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(status);
+        ScrollView scroll=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        render();
+    }
+    private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    private LinearLayout row(){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);return r;}
+    private TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(size<14?muted:fg);t.setPadding(0,dp(6),0,dp(6));return t;}
+    private Button button(String s,View.OnClickListener l){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setOnClickListener(l);return b;}
+    private void setStatus(String s){operationText=s;runOnUiThread(()->{if(!isDestroyed())status.setText(s);});}
+    private void toast(String s){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
+    private void setBusy(boolean b){busy=b;runOnUiThread(()->{if(isDestroyed())return;record.setEnabled(!b);importAudio.setEnabled(!b);speakerCount.setEnabled(!b);cancel.setVisibility(b?View.VISIBLE:View.GONE);if(b)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);render();});}
+    private void fail(Throwable e){android.util.Log.e("DaibanVoice","Local audio operation failed",e);setStatus(e instanceof CancellationException?"已取消，可打开记录重新转写。":"处理未完成："+(e.getMessage()==null?"请重试或换一段音频":e.getMessage()));}
+    private void render(){
+        content.removeAllViews();
+        if(selected==null){
+            List<JSONObject> list=store.list();content.addView(label("语音记录 · "+list.size(),18));
+            if(list.isEmpty())content.addView(label("还没有语音记录。支持普通话等语音，单段最长 10 分钟。",14));
+            for(JSONObject s:list){Button b=button(s.optString("title")+"\n"+s.optString("created")+" · "+VoiceStore.time(s.optDouble("duration"))+"\n"+s.optString("status"),v->{if(!busy&&!recording){selected=s;render();}});b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(b);}
+            Button restore=button("导入语音文字备份",v->pick(IMPORT_JSON,"application/json"));restore.setEnabled(!busy&&!recording);content.addView(restore);return;
+        }
+        Button back=button("‹ 全部语音记录",v->{if(!busy&&!recording){stopPlayer();selected=null;render();}});back.setEnabled(!busy&&!recording);content.addView(back);
+        TextView heading=label(selected.optString("title"),20);heading.setOnClickListener(v->{if(!busy)editTitle();});content.addView(heading);
+        content.addView(label(selected.optString("created")+" · "+VoiceStore.time(selected.optDouble("duration"))+" · "+selected.optString("status"),13));
+        if(busy||recording)return;
+        LinearLayout actions=row();actions.addView(button("存为随想",v->toIdea()),new LinearLayout.LayoutParams(0,-2,1));actions.addView(button("导出",v->exportMenu()),new LinearLayout.LayoutParams(0,-2,1));content.addView(actions);
+        LinearLayout audioActions=row();audioActions.addView(button("播放原音频",v->play()),new LinearLayout.LayoutParams(0,-2,1));audioActions.addView(button("重新转写",v->{try{if(selected.getJSONArray("segments").length()==0)process(selected);else new AlertDialog.Builder(this).setTitle("重新转写").setMessage("将替换此记录的文字和发言人名称，原音频保留。").setNegativeButton("取消",null).setPositiveButton("重新转写",(d,w)->process(selected)).show();}catch(Exception e){fail(e);}}),new LinearLayout.LayoutParams(0,-2,1));content.addView(audioActions);
+        try{
+            JSONArray segs=selected.getJSONArray("segments");Set<Integer> speakers=new LinkedHashSet<>();for(int i=0;i<segs.length();i++)speakers.add(segs.getJSONObject(i).getInt("speaker"));
+            if(!speakers.isEmpty())content.addView(label("点姓名可重命名，点段落可修改文字 / 发言人",13));
+            for(int id:speakers)content.addView(button(VoiceStore.speaker(selected,id)+" · 重命名",v->rename(id)));
+            for(int i=0;i<segs.length();i++){
+                final int index=i;JSONObject s=segs.getJSONObject(i);LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));item.setBackgroundColor(card);
+                item.addView(label(VoiceStore.time(s.optDouble("start"))+"–"+VoiceStore.time(s.optDouble("end"))+"  "+VoiceStore.speaker(selected,s.optInt("speaker",1))+(s.optBoolean("overlap")?" · 重叠待核对":""),13));
+                item.addView(label(s.optString("text").isEmpty()?"（未识别出文字，点此补充）":s.optString("text"),16));item.setOnClickListener(v->editSegment(index));item.setContentDescription("编辑第 "+(i+1)+" 段");item.setFocusable(true);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);content.addView(item,lp);
+            }
+            content.addView(button("删除这条语音记录",v->new AlertDialog.Builder(this).setTitle("删除语音记录").setMessage("将删除此记录及原音频，已存入随想的内容保留。").setNegativeButton("取消",null).setPositiveButton("删除",(d,w)->{try{stopPlayer();store.delete(selected);selected=null;render();}catch(Exception e){fail(e);}}).show()));
+        }catch(Exception e){fail(e);}
+    }
+    private void editTitle(){EditText e=input(selected.optString("title"),1,100);new AlertDialog.Builder(this).setTitle("记录名称").setView(e).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String v=e.getText().toString().trim();if(!v.isEmpty()){selected.put("title",v);store.save(selected);render();}}catch(Exception ex){fail(ex);}}).show();}
+    private EditText input(String text,int lines,int limit){EditText e=new EditText(this);e.setText(text);e.setMinLines(lines);e.setMaxLines(lines==1?1:12);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});return e;}
+    private void rename(int id){EditText e=input(VoiceStore.speaker(selected,id),1,40);new AlertDialog.Builder(this).setTitle("修改发言人姓名").setView(e).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String n=e.getText().toString().trim();if(!n.isEmpty()){selected.getJSONObject("speakers").put(String.valueOf(id),n);store.save(selected);render();}}catch(Exception ex){fail(ex);}}).show();}
+    private void editSegment(int i){try{
+        JSONObject s=selected.getJSONArray("segments").getJSONObject(i);LinearLayout layout=new LinearLayout(this);layout.setPadding(dp(16),0,dp(16),0);layout.setOrientation(LinearLayout.VERTICAL);
+        EditText text=input(s.optString("text"),4,10000);layout.addView(text);Spinner sp=new Spinner(this);List<Integer> ids=new ArrayList<>();List<String> names=new ArrayList<>();int max=1;JSONArray a=selected.getJSONArray("segments");for(int j=0;j<a.length();j++)max=Math.max(max,a.getJSONObject(j).optInt("speaker",1));
+        for(int j=1;j<=Math.min(100,max+1);j++){ids.add(j);names.add(j==max+1?"新增发言人 "+j:VoiceStore.speaker(selected,j));}sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));sp.setSelection(Math.max(0,ids.indexOf(s.optInt("speaker",1))));layout.addView(sp);
+        new AlertDialog.Builder(this).setTitle("编辑段落").setView(layout).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{s.put("text",text.getText().toString().trim()).put("speaker",ids.get(sp.getSelectedItemPosition()));store.save(selected);render();}catch(Exception e){fail(e);}}).show();
+    }catch(Exception e){fail(e);}}
+    private void toIdea(){try{String text=VoiceStore.text(selected);if(text.length()>10000){toast("超过随想 10000 字上限，请导出文字后分段保存");return;}if(selected.getJSONArray("segments").length()==0){toast("请先完成转写");return;}setResult(RESULT_OK,new Intent().putExtra("transcript",text));finish();}catch(Exception e){fail(e);}}
+    private void pick(int code,String mime){if(busy||recording||picking)return;stopPlayer();Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_LOCAL_ONLY,true);try{picking=true;startActivityForResult(i,code);}catch(Exception e){picking=false;fail(e);}}
+    private File pendingExport(){return new File(getCacheDir(),"voice-pending-export.bin");}
+    private void exportMenu(){if(picking||busy)return;new AlertDialog.Builder(this).setTitle("导出这条语音记录").setItems(new String[]{"文字 TXT","文字备份 JSON（不含音频）","原音频 WAV"},(d,which)->{try{
+        String ext,mime;byte[] bytes=null;
+        if(which==0){bytes=VoiceStore.text(selected).getBytes(StandardCharsets.UTF_8);ext=".txt";mime="text/plain";}
+        else if(which==1){bytes=new JSONObject().put("voiceVersion",1).put("record",selected).toString(2).getBytes(StandardCharsets.UTF_8);ext=".json";mime="application/json";}
+        else{File pcm=store.file(selected,".pcm");if(!pcm.exists()){toast("此记录没有原音频");return;}VoiceAudio.wav(pcm,pendingExport());ext=".wav";mime="audio/wav";}
+        if(bytes!=null)try(FileOutputStream out=new FileOutputStream(pendingExport())){out.write(bytes);out.getFD().sync();}
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,"语音-"+selected.optString("created").replaceAll("[^0-9]","")+ext);picking=true;startActivityForResult(i,EXPORT_TEXT);
+    }catch(Exception e){picking=false;fail(e);}}).show();}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);picking=false;if(result!=RESULT_OK||data==null||data.getData()==null){if(request==EXPORT_TEXT)pendingExport().delete();return;}Uri uri=data.getData();
+        if(request==IMPORT_AUDIO){cancelled=false;setBusy(true);setStatus("正在读取本机音频…");worker.execute(()->{JSONObject recordData=null;try{recordData=store.create("导入音频 "+store.now());VoiceAudio.decode(this,uri,store.file(recordData,".pcm"),progress(recordData));recordData.put("duration",store.file(recordData,".pcm").length()/32000.0);store.save(recordData);JSONObject r=recordData;runOnUiThread(()->{if(isFinishing()||isDestroyed()){setBusy(false);return;}selected=r;setBusy(false);process(r);});}catch(Throwable e){if(recordData!=null)try{store.delete(recordData);}catch(Exception ignored){}fail(e);setBusy(false);}});}
+        else if(request==IMPORT_JSON){setBusy(true);worker.execute(()->{try{byte[] b=readLimited(uri,2*1024*1024);JSONObject r=store.validateImport(new JSONObject(new String(b,StandardCharsets.UTF_8)));store.save(r);runOnUiThread(()->{selected=r;render();});toast("语音文字已导入");}catch(Exception e){fail(e);}finally{setBusy(false);}});}
+        else if(request==EXPORT_TEXT){setBusy(true);worker.execute(()->{try(InputStream in=new FileInputStream(pendingExport());OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("无法写入文件");byte[] b=new byte[8192];int n;while((n=in.read(b))>0)out.write(b,0,n);out.flush();pendingExport().delete();toast("文件已保存");}catch(Exception e){fail(e);}finally{setBusy(false);}});}
+    }
+    private byte[] readLimited(Uri uri,int max)throws Exception{try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){if(in==null)throw new IOException("无法读取文件");byte[] b=new byte[8192];int n;while((n=in.read(b))>0){if(out.size()+n>max)throw new IOException("文件过大");out.write(b,0,n);}return out.toByteArray();}}
+    private VoiceEngine.Progress progress(JSONObject r){return new VoiceEngine.Progress(){public void update(String s){if(!cancelled)setStatus(s);}public boolean cancelled(){return cancelled;}public void segment(JSONObject s)throws Exception{r.getJSONArray("segments").put(s);store.save(r);}};}
+    private void process(JSONObject r){if(busy||recording||isFinishing()||isDestroyed())return;try{if(!store.file(r,".pcm").exists()){toast("此记录没有原音频");return;}}catch(Exception e){fail(e);return;}if(!ENGINE_RUNNING.compareAndSet(false,true)){toast("上一段分析正在结束，请稍后再试");return;}stopPlayer();final int people=speakerCount.getSelectedItemPosition();cancelled=false;setBusy(true);worker.execute(()->{try{
+        r.put("segments",new JSONArray()).put("speakers",new JSONObject()).put("status","转写中（中断后可重试）");store.save(r);
+        float[] samples=VoiceAudio.read(store.file(r,".pcm"));JSONArray result=VoiceEngine.transcribe(getAssets(),samples,people,progress(r));
+        r.put("segments",result).put("status",result.length()==0?"未检测到可转写的说话声":"已转写");store.save(r);setStatus(result.length()==0?"未检测到说话声，请检查音量或换一段录音。":"转写已保存，可核对发言人和文字。");
+    }catch(Throwable e){try{r.put("status",e instanceof CancellationException?"已取消，可重新转写":"转写未完成，可重试");store.save(r);}catch(Exception ignored){}fail(e);}finally{ENGINE_RUNNING.set(false);setBusy(false);}});}
+    private void requestRecord(){if(busy||picking)return;stopPlayer();if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}startRecording();}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==MIC){if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED)startRecording();else setStatus("未获得麦克风权限，仍可导入本机音频转写。");}}
+    @SuppressLint("MissingPermission") private void startRecording(){try{
+        JSONObject r=store.create("录音 "+store.now());selected=r;store.save(r);int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);if(min<=0)throw new IOException("设备不支持 16 kHz 录音");
+        recorder=new AudioRecord(MediaRecorder.AudioSource.MIC,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,8192));if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new IOException("麦克风初始化失败");recorder.startRecording();recording=true;cancelled=false;recordStarted=SystemClock.elapsedRealtime();record.setText("停止并转写");importAudio.setEnabled(false);speakerCount.setEnabled(false);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);render();handler.post(tick);
+        worker.execute(()->{try(OutputStream out=new BufferedOutputStream(new FileOutputStream(store.file(r,".pcm")))){byte[] buffer=new byte[4096];int total=0;while(recording&&total<VoiceAudio.MAX_BYTES){int n=recorder.read(buffer,0,Math.min(buffer.length,VoiceAudio.MAX_BYTES-total));if(n<0){if(!recording)break;throw new IOException("录音被中断");}if(n>0){out.write(buffer,0,n);total+=n;}}r.put("duration",total/32000.0).put("status","待转写");}catch(Exception e){fail(e);}finally{recording=false;handler.removeCallbacks(tick);if(recorder!=null){try{recorder.stop();}catch(Exception ignored){}recorder.release();recorder=null;}try{store.save(r);}catch(Exception e){fail(e);}runOnUiThread(()->{if(isDestroyed())return;record.setText("开始录音");importAudio.setEnabled(true);speakerCount.setEnabled(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);render();if(!cancelled)process(r);else setStatus("录音已保存，可打开记录继续转写。");});}});
+    }catch(Exception e){recording=false;if(recorder!=null){recorder.release();recorder=null;}fail(e);}}
+    private final Runnable tick=new Runnable(){public void run(){if(recording){setStatus("正在录音 "+VoiceStore.time((SystemClock.elapsedRealtime()-recordStarted)/1000.0)+" · 最长 10 分钟");handler.postDelayed(this,1000);}}};
+    private void stopRecording(){recording=false;if(recorder!=null)try{recorder.stop();}catch(Exception ignored){}record.setEnabled(false);handler.postDelayed(()->{if(!busy&&!recording&&!isDestroyed())record.setEnabled(true);},300);setStatus("录音已停止，正在保存…");}
+    private void play(){try{if(player!=null){stopPlayer();return;}File pcm=store.file(selected,".pcm");if(!pcm.exists()){toast("此记录没有原音频");return;}File wav=VoiceAudio.wav(pcm,new File(getCacheDir(),"voice-play.wav"));player=new MediaPlayer();player.setDataSource(wav.getAbsolutePath());player.setOnCompletionListener(p->stopPlayer());player.prepare();player.start();toast("正在播放，再点一次停止");}catch(Exception e){stopPlayer();fail(e);}}
+    private void stopPlayer(){if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}}
+    private void help(){StringBuilder text=new StringBuilder("录音和模型均在本机处理，无联网权限。单段最长 10 分钟；支持系统可解码的 WAV / MP3 / M4A 等音频。\n\n自动区分的是本段录音中的声音，不会识别真实身份。可选已知人数，并修改姓名、段落与发言人。多人同时说话、噪声和短句可能错分或漏字；重叠段落需人工核对。\n\n切到后台会停止录音并保留音频。任务备份与语音文字备份独立；语音导出菜单提供 TXT、JSON 和 WAV。\n\n模型与作者：SenseVoiceSmall（FunAudioLLM / 阿里巴巴）；CAM++（3D-Speaker / 阿里巴巴）；pyannote segmentation-3.0；sherpa-onnx（k2-fsa）；ONNX Runtime（Microsoft）。\n\n");
+        try{for(String name:getAssets().list("voice-licenses")){text.append('\n').append(name).append('\n');try(InputStream in=getAssets().open("voice-licenses/"+name);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);text.append(out.toString("UTF-8")).append('\n');}}}catch(Exception ignored){}
+        ScrollView scroll=new ScrollView(this);TextView t=label(text.toString(),14);t.setPadding(dp(20),0,dp(20),0);scroll.addView(t);new AlertDialog.Builder(this).setTitle("离线语音使用说明").setView(scroll).setPositiveButton("知道了",null).show();}
+    @Override public void onBackPressed(){if(selected!=null&&!busy&&!recording){stopPlayer();selected=null;render();return;}cancelled=true;if(recording)stopRecording();super.onBackPressed();}
+    @Override protected void onStop(){if(recording){cancelled=true;stopRecording();}stopPlayer();super.onStop();}
+    @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("picking",picking);if(selected!=null)out.putString("selected",selected.optString("id"));super.onSaveInstanceState(out);}
+    @Override protected void onDestroy(){cancelled=true;recording=false;handler.removeCallbacks(tick);worker.shutdown();stopPlayer();super.onDestroy();}
+}

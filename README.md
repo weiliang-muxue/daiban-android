@@ -1,13 +1,33 @@
-# 每日任务 · Android
+# 每日任务 · 独立离线语音版
 
 中文离线任务记录应用。按分类 / 模块整理任务，记录厂商、负责人和期望完成日期，按任意日期范围汇总，并支持 Excel 导出与独立随想。
 
-## 下载
+## 下载与独立安装
 
-- [下载最新版 APK](https://github.com/weiliang-muxue/daiban-android/releases/latest)
-- 本地：`exe/每日任务-v1.5.0.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
-- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `6`。沿用原签名，可覆盖 v1.0 至 v1.4.0，保留任务。
-- 卸载会删除本地数据，请定期导出备份。
+- [语音版 v1.5.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.5.0)
+- [普通版 v1.5.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.5.0)
+- 本地交付：项目根目录 `exe/语音-v1.5.0.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 语音包名 `com.tiandy.daiban.voice`，versionCode 6；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
+- 支持 Android 7.0+ 的 arm64-v8a 手机（含小米 13）及 x86_64 模拟器。没有 INTERNET 权限，仅使用录音权限；导入本机音频不需要麦克风权限。
+- 本分支 `feature/offline-voice` 以普通版 v1.5.0 为基础，未合并到 main。
+
+## 离线语音
+
+顶栏点“语音”，开始录音后点“停止并转写”，或导入系统支持的本机 WAV / MP3 / M4A 等音频。单段最多 10 分钟。识别在录音结束后进行，模型已打包，首次使用也无需联网、登录或下载。
+
+结果按时间段和“发言人 1 / 2 …”排列，可设置已知人数，也可自动估计。点姓名重命名，点段落修改文字或重新指定发言人；重叠段落标为待核对。区分录音中的声音，不识别人的真实身份。噪声、远距离、短句、同时说话可能错分或漏字，请核对。
+
+- 音频及文字存储在应用私有目录，转写中逐段保存，退出 / 中断后可打开记录重新转写。
+- 切到后台停止录音并保存；取消转写会在当前本机分析阶段结束后停止，保留原音频和已完成段落。
+- “存为随想”打开可编辑的随想草稿，确认保存后进入随想；文本超过 10000 字需分段。
+- “导出”提供 TXT、文字 JSON 和原音频 WAV。语音文字备份独立于任务备份，JSON 不含原音频；导入语音 JSON 不覆盖已有记录。
+- 卸载会删除本地任务、随想、录音和转写，请自行导出备份。
+
+## 内置模型与许可
+
+引擎 sherpa-onnx 2.0.3（Apache-2.0），CPU 推理。SenseVoiceSmall 2024-07-17 int8（FunAudioLLM / 阿里巴巴，FunASR 模型协议）、pyannote segmentation-3.0（CNRS，MIT）、CAM++ 中英文高级模型（3D-Speaker / 阿里巴巴，Apache-2.0）。同时包含 ONNX Runtime（Microsoft，MIT）和 Kotlin 标准库（JetBrains，Apache-2.0）。完整许可和归属在 `源码/android/app/src/main/assets/voice-licenses`，安装后可在语音页“说明”中查看。
+
+模型与 AAR 下载地址、版本及 SHA-256 固定在 `tools/voice-models.json`。运行 `python tools/prepare_voice.py` 在构建电脑下载并校验；APK 本身没有下载代码。模型原始二进制不提交 Git，发布 APK 已包含全部模型。随后用 JDK 17、SDK 34 构建，或本机运行 `build.ps1`。本地工作树可复用上层的构建工具与私有签名。
 
 ## 使用
 
@@ -58,15 +78,15 @@
 ## 源码与构建
 
 ```text
-源码/webapp/       界面与任务 / 统计规则，无运行时第三方依赖
-源码/android/      原生 WebView、系统文件选择器、Gradle 工程
+源码/webapp/       与普通版相同的任务 / 统计界面，加语音入口
+源码/android/      WebView、离线语音引擎、录音与系统文件选择器
 tests/             Node 规则测试和 Playwright 操作测试
 测试报告/          逐项验证记录
 预览/v1.5.0/       当前版本截图
 exe/               签名 APK 和校验值
 ```
 
-准备 JDK 17、Android SDK 34 / Build Tools 34.0.0，Gradle Wrapper 8.7。Gradle 直接打包 `源码/webapp`。
+先运行 `python tools/prepare_voice.py`，再准备 JDK 17、Android SDK 34 / Build Tools 34.0.0，Gradle Wrapper 8.7。Gradle 直接打包 `源码/webapp`。
 
 本机保留原工具与签名备份，执行：
 
@@ -93,6 +113,6 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-当前包含 24 项核心规则、7 项 Excel 导出、42 项界面 / 操作测试，共 73 项；覆盖跨周月年边界、分组、字段保存、时间计算、滑删撤销、随想独立保存与关联、旧数据兼容、备份往返和表格筛选。详细结果见 [v1.5.0 核对报告](测试报告/v1.5.0-核对与测试报告.md)。GitHub Actions 自动验证测试、Android 编译与 Lint。
+当前包含 24 项核心规则、7 项 Excel 导出、44 项界面 / 操作测试，共 75 项；覆盖跨周月年边界、分组、字段保存、时间计算、滑删撤销、随想独立保存与关联、旧数据兼容、备份往返和表格筛选。详细结果见 [语音版 v1.5.0 核对报告](测试报告/v1.5.0-语音核对与测试报告.md)。GitHub Actions 自动验证测试、Android 编译与 Lint。
 
 未在小米 13 / MIUI / HyperOS 实体机测试；已使用 Android 14 模拟器验证。参考项目为 [Super Productivity](https://github.com/super-productivity/super-productivity)、[tududi](https://github.com/chrisvel/tududi)，当前交互已按实际使用要求简化。

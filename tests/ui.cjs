@@ -14,7 +14,7 @@ const server=http.createServer(async(req,res)=>{
  try{res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'text/plain'}).end(await fs.readFile(file));}catch{res.writeHead(404).end();}
 });
 async function main(){
- await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ await new Promise(r=>server.listen(Number(process.env.UI_PORT)||0,'127.0.0.1',r));
  const browser=await chromium.launch(process.env.PW_CHROMIUM_PATH?{executablePath:process.env.PW_CHROMIUM_PATH}:{channel:process.env.PW_CHANNEL||'chrome'});
  const base=`http://127.0.0.1:${server.address().port}`;
  async function check(name,fn,seed=[],width=393,ideaSeed=[]){
@@ -260,6 +260,19 @@ async function main(){
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');
   await p.locator('[data-nav=settings]').click();await p.locator('[data-val=light]').click();await p.locator('[data-nav=ideas]').click();await shot('随想');await p.locator('.idea-content').first().click();await shot('随想编辑');
  },cohort.map(t=>({...t,date:'2026-12-02'})),393,[ideaSample,{...ideaSample,id:'i2',content:'不同厂商的问题能否整理成一份排查清单？',taskId:'',taskTitle:''}]);
+ await check('语音入口传递当前主题，浏览器预览给出本机安装提示',async p=>{
+  await p.locator('#btnVoice').click();assert.match(await p.locator('#toast').innerText(),/语音版安卓安装包/);
+  await p.evaluate(()=>{window.voiceCalls=[];window.AndroidVoice={open:dark=>window.voiceCalls.push(dark)};});
+  await p.locator('#btnVoice').click();await p.locator('[data-nav=settings]').click();await p.locator('[data-val=dark]').click();await p.locator('#btnVoice').click();
+  assert.deepEqual(await p.evaluate(()=>window.voiceCalls),[false,true]);
+ });
+ await check('转写返回随想草稿，保存前不生成任务，长文本不会截断覆盖',async p=>{
+  const text='[00:00–00:03] 发言人 1\n测试转写与 <script> 普通文字。';
+  await p.evaluate(text=>window.receiveVoice(text),text);assert.equal(await p.locator('#iContent').inputValue(),text);
+  assert.equal((await tasks(p)).length,1);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('daily_ideas_v1')).length),0);
+  await p.evaluate(()=>window.receiveVoice('x'.repeat(10001)));assert.equal(await p.locator('#iContent').inputValue(),text);
+  await p.locator('#saveIdea').click();await p.reload();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('daily_ideas_v1'))[0].content),text);assert.equal((await tasks(p)).length,1);
+ },[sample()]);
  await browser.close();server.close();await fs.mkdir(path.join(__dirname,'../测试报告'),{recursive:true});await fs.writeFile(path.join(__dirname,'../测试报告/ui-results.json'),JSON.stringify(results,null,2));
  if(results.some(x=>x.status==='FAIL'))process.exitCode=1;
 }

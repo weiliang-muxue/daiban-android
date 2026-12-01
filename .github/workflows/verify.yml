@@ -1,7 +1,7 @@
 name: Verify Android app
 on:
   push:
-    branches: [main]
+    branches: [main, feature/offline-voice]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -30,6 +30,8 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Prepare pinned offline voice models
+        run: python tools/prepare_voice.py
       - name: Android build and lint
         working-directory: 源码/android
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintRelease
