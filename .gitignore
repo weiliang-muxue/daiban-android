@@ -1,0 +1,16 @@
+build-tools/
+备份/
+签名备份/
+.local/
+node_modules/
+test-results/
+playwright-report/
+**/.gradle/
+**/build/
+**/local.properties
+*.jks
+*.keystore
+*.pem
+*.key
+.env*
+exe/*v1.0.apk
