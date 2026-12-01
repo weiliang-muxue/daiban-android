@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const c = require('../源码/webapp/core.js');
 process.env.TZ = 'Asia/Shanghai';
 const now = new Date('2026-12-02T10:00').getTime();
-const task = (extra={}) => ({id:'a',title:'网络故障',date:'2026-12-02',priority:'high',done:false,proposedAt:'2026-12-01T08:00',expectedAt:'2026-12-02T09:00',category:'网络',vendor:'厂商甲',assignee:'张三',...extra});
-const list = [task({id:'a',date:'2026-11-25',proposedAt:'2026-11-25T08:00'}),task({id:'b',done:true,assignee:'李四',completedAt:'2026-12-01T15:00'}),task({id:'c',proposedAt:'2026-12-02T09:00',vendor:'厂商乙',expectedAt:'2026-12-03T10:00'}),task({id:'d',vendor:'',assignee:'',category:'',expectedAt:''})];
+const task = (extra={}) => ({id:'a',title:'网络故障',date:'2026-12-02',priority:'high',done:false,proposedAt:'2026-12-01T08:00',expectedAt:'2026-12-01',category:'网络',vendor:'厂商甲',assignee:'张三',...extra});
+const list = [task({id:'a',date:'2026-11-25',proposedAt:'2026-11-25T08:00'}),task({id:'b',done:true,assignee:'李四',completedAt:'2026-12-01T15:00'}),task({id:'c',proposedAt:'2026-12-02T09:00',vendor:'厂商乙',expectedAt:'2026-12-03'}),task({id:'d',vendor:'',assignee:'',category:'',expectedAt:''})];
 test('all new fields and long description survive backup roundtrip',()=>{
   const value=task({note:'描述'.repeat(500)});
   const data=c.validateBackup({app:'每日任务',version:3,tasks:[value],settings:{categories:['网络','门禁']}});
@@ -32,7 +32,7 @@ test('elapsed duration crosses days and stops at actual completion',()=>{
   assert.equal(c.elapsedMs(task({done:true,completedAt:'2026-12-01T10:00'}),now),2*3600000);
   assert.equal(c.elapsedMs(task({proposedAt:'2026-12-03T10:00'}),now),0);
 });
-test('overdue excludes completed tasks and treats exact deadline as on time',()=>{
+test('overdue excludes completed tasks and keeps the selected day on time',()=>{
   assert.equal(c.isOverdue(task(),now),true);
   assert.equal(c.isOverdue(task({done:true}),now),false);
   assert.equal(c.isOverdue(task({expectedAt:'2026-12-02T10:00'}),now),false);
@@ -45,7 +45,7 @@ test('cross-day ranges include both endpoints and ignore the daily page date',()
 });
 test('date basis and missing expected dates are handled explicitly',()=>{
   assert.equal(c.filterTasks(list,{dateBasis:'date',from:'2026-12-02',to:'2026-12-02'}).length,3);
-  assert.equal(c.filterTasks(list,{dateBasis:'expectedAt',from:'2026-12-02',to:'2026-12-02'}).length,2);
+  assert.equal(c.filterTasks(list,{dateBasis:'expectedAt',from:'2026-12-01',to:'2026-12-01'}).length,2);
 });
 test('vendor and owner filters intersect, including blank values',()=>{
   assert.deepEqual(c.filterTasks(list,{vendor:'厂商甲',assignee:'张三'}).map(t=>t.id),['a']);
@@ -94,7 +94,7 @@ test('calendar shortcuts cross years and respect week start and leap February',(
 });
 test('elapsed and overdue calculations cross the year boundary',()=>{
   const boundary=new Date('2027-01-01T01:00').getTime();
-  const t=task({proposedAt:'2026-12-31T23:00',expectedAt:'2027-01-01T00:00'});
+  const t=task({proposedAt:'2026-12-31T23:00',expectedAt:'2026-12-31'});
   assert.equal(c.elapsedMs(t,boundary),2*3600000);assert.equal(c.isOverdue(t,boundary),true);
 });
 test('merge preserves existing task content and preferences while adding unique tasks and categories',()=>{
@@ -127,3 +127,11 @@ test('ideas never contribute to task completion counts or grouped statistics',()
   const data=c.validateBackup({version:3,tasks:[task()],ideas:[{id:'i1',content:'想法一'},{id:'i2',content:'想法二',taskId:'a',taskTitle:'网络故障'}]});
   assert.equal(data.ideas.length,2);assert.deepEqual([c.summarize(data.tasks,now).total,c.summarize(data.tasks,now).done],[1,0]);assert.equal(c.groupTasks(data.tasks,'vendor',now)[0].total,1);
 });
+
+ test('date-only deadlines migrate legacy time and begin at local midnight after the selected date',()=>{
+  const migrated=c.normalizeTasks([task({expectedAt:'2026-12-02T00:01'})])[0];assert.equal(migrated.expectedAt,'2026-12-02');
+  for(const date of ['2026-12-31','2028-02-29','2026-04-30']){
+   const t=task({expectedAt:date});const end=new Date(c.addDays(date,1)+'T00:00').getTime();assert.equal(c.isOverdue(t,end-1),false);assert.equal(c.isOverdue(t,end),true);assert.equal(c.expectedDeadline(t),end);
+  }
+  assert.throws(()=>c.normalizeTasks([task({expectedAt:'2027-02-29'})]));
+ });

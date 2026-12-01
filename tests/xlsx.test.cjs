@@ -7,13 +7,13 @@ const Core=require('../源码/webapp/core.js');
 const read=require('./xlsx-utils.cjs');
 process.env.TZ='Asia/Shanghai';
 const now=new Date('2026-12-02T10:00:00+08:00').getTime();
-const sample=(extra={})=>({id:'a',title:'网络故障',note:'第一行\n第二行，含逗号',date:'2026-12-02',priority:'high',done:false,category:'网络',vendor:'厂商甲',assignee:'001负责人',proposedAt:'2026-12-01T08:00',expectedAt:'2026-12-02T09:00',...extra});
+const sample=(extra={})=>({id:'a',title:'网络故障',note:'第一行\n第二行，含逗号',date:'2026-12-02',priority:'high',done:false,category:'网络',vendor:'厂商甲',assignee:'001负责人',proposedAt:'2026-12-01T08:00',expectedAt:'2026-12-01',...extra});
 const output=(list,options={})=>Sheet.createWorkbook(list,{now,...options});
 test('XLSX package contains typed dates, complete business fields and literal text',()=>{
  const file=output([sample({title:'=SUM(1,2)',vendor:'A&B<厂商>',note:'第一行\n第二行 _x000A_'})]);const parts=read(file),s=parts['xl/worksheets/sheet1.xml'];
  assert.equal(Object.keys(parts).length,7);assert.match(parts['xl/workbook.xml'],/name="任务明细"/);assert.match(parts['xl/workbook.xml'],/name="分组统计"/);
  assert.match(s,/t="inlineStr"><is><t xml:space="preserve">=SUM\(1,2\)/);assert.doesNotMatch(s,/<f[ >]/);assert.match(s,/A&amp;B&lt;厂商&gt;/);assert.match(s,/001负责人/);assert.match(s,/第一行\n第二行 _x005F_x000A_/);
- assert.match(s,/<c r="G6" s="2"><v>46357\.333/);assert.match(s,/<c r="N6" s="4"><v>46358<\/v>/);assert.match(s,/ySplit="5"/);assert.match(s,/autoFilter ref="A5:N6"/);
+ assert.match(s,/<c r="G6" s="2"><v>46357\.333/);assert.match(s,/<c r="H6" s="4"><v>46357<\/v>/);assert.match(s,/<c r="N6" s="4"><v>46358<\/v>/);assert.match(s,/ySplit="5"/);assert.match(s,/autoFilter ref="A5:N6"/);
  const dir=path.join(__dirname,'../.local');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'export-sample.xlsx'),file);
 });
 test('XLSX dates handle 1900 leap bug, modern leap days and year boundaries',()=>{

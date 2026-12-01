@@ -185,32 +185,31 @@
     const overdue = Core.isOverdue(t);
     return '<div class="task-timing"><div>提出 ' + escapeHtml(Core.proposedAt(t).replace('T', ' ')) + '</div>' +
       (t.expectedAt ? '<div class="' + (overdue ? 'overdue-text' : '') + '">期望 ' + escapeHtml(t.expectedAt.replace('T', ' ')) +
-        (overdue ? ' · 逾期 ' + Core.durationLabel(Date.now() - new Date(t.expectedAt).getTime()) : '') + '</div>' : '') +
+        (overdue ? ' · 逾期 ' + Core.durationLabel(Date.now() - Core.expectedDeadline(t)) : '') + '</div>' : '') +
       '<div class="task-age" data-age-id="' + t.id + '">' + ageText(t) + '</div></div>';
   }
   function renderTaskCard(t, showDate) {
-    return '<div class="swipe-row"><div class="swipe-hint" aria-hidden="true">删除</div><article tabindex="0" data-open="' + t.id + '" aria-label="查看或编辑：' + escapeHtml(t.title) + '" class="task-card' + (t.done ? ' done' : '') + '" data-priority="' + (t.priority || 'medium') + '">' +
+    return '<div class="swipe-row"><button class="swipe-delete" data-delete-task="'+t.id+'" tabindex="-1" aria-hidden="true">确认删除</button><article tabindex="0" data-open="' + t.id + '" aria-label="查看或编辑：' + escapeHtml(t.title) + '" class="task-card' + (t.done ? ' done' : '') + '" data-priority="' + (t.priority || 'medium') + '">' +
       '<button class="task-check' + (t.done ? ' done' : '') + '" data-toggle="' + t.id + '" aria-label="切换完成状态" aria-pressed="' + !!t.done + '">' +
       '<svg viewBox="0 0 24 24"><path fill="currentColor" d="m9.6 16.2-3.5-3.5-1.4 1.4 4.9 4.9 9.2-9.2-1.4-1.4z"/></svg></button>' +
       '<div class="task-body"><div class="task-title">' + escapeHtml(t.title) + '</div>' +
       '<div class="task-meta"><span class="tag"><i class="dot dot-' + t.priority + '"></i>' + (PRIORITY[t.priority] || '中') + '优先</span>' +
       (showDate ? '<span class="tag">记录 ' + t.date + '</span>' : '') +
-      (showDate ? '<span class="tag">' + escapeHtml(t.category || '未分类') + '</span>' : '') + '</div>' +
+      (showDate && t.category ? '<span class="tag">' + escapeHtml(t.category) + '</span>' : '') + '</div>' +
       '<div class="business-meta"><span>厂商 <b>' + escapeHtml(t.vendor || '未填写') + '</b></span><span>负责人 <b>' + escapeHtml(t.assignee || '未填写') + '</b></span></div>' +
-      '<div class="task-compact-time"><span data-age-id="'+t.id+'">'+ageText(t)+'</span>'+(Core.isOverdue(t) ? '<span class="overdue-text">逾期 '+Core.durationLabel(Date.now()-new Date(t.expectedAt).getTime())+'</span>' : '')+'</div></div></article></div>';
+      '<div class="task-compact-time"><span data-age-id="'+t.id+'">'+ageText(t)+'</span>'+(Core.isOverdue(t) ? '<span class="overdue-text">逾期 '+Core.durationLabel(Date.now()-Core.expectedDeadline(t))+'</span>' : '')+'</div></div></article></div>';
   }
   function renderCategories() {
-    const names = ['', ...categoryNames()];
+    const names = categoryNames();
     return '<div class="category-heading"><h3>分类 / 模块</h3><button class="text-btn" data-act="new-category">＋ 新建分类</button></div>' +
-      '<div class="category-list" aria-label="任务分类"><button class="filter-chip' + (state.category === null ? ' active' : '') + '" data-category-all>全部分类</button>' +
-      names.map(name => '<button class="filter-chip' + (state.category === name ? ' active' : '') + '" data-category="' + escapeHtml(name) + '">' + escapeHtml(name || '未分类') + '</button>').join('') + '</div>';
+      '<div class="category-list" aria-label="任务分类"><button class="filter-chip' + (state.category === null ? ' active' : '') + '" data-category-all>全部</button>' +
+      names.map(name => '<button class="filter-chip' + (state.category === name ? ' active' : '') + '" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + '</button>').join('') + '</div>';
   }
   function createCategory() {
     const answer = prompt('新建分类 / 模块（最多 30 字）');
     if (answer === null) return;
     const name = answer.trim();
     if (!name || name.length > 30) { toast('请输入 1 至 30 字的分类名称'); return; }
-    if (name === '未分类') { toast('“未分类”用于尚未填写分类的任务'); return; }
     if (categoryNames().includes(name)) { state.category = name; render(); toast('已切换到该分类'); return; }
     if ((settings.categories || []).length >= 100) { toast('最多保留 100 个独立分类'); return; }
     const next = { ...settings, categories: [...(settings.categories || []), name] };
@@ -253,7 +252,7 @@
         const p = x.split(':');
         return '<button class="filter-chip' + (state.filter === p[0] ? ' active' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>';
       }).join('') + '<button class="text-btn cross-day" data-act="cross-day">跨天待办</button></div>';
-    html += '<p class="gesture-hint">轻点查看详情 · 左滑删除可撤销</p>';
+    html += '<p class="gesture-hint">轻点查看详情 · 左滑后点“确认删除”</p>';
 
     if (!filtered.length) {
       html += emptyBlock(
@@ -264,7 +263,7 @@
       const groups = new Map();
       filtered.forEach(t => { const key = t.category || ''; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(t); });
       for (const [name, items] of groups) {
-        html += '<h3 class="task-group-title">' + escapeHtml(name || '未分类') + '<small>' + items.filter(t => t.done).length + '/' + items.length + ' 完成</small></h3>' +
+        html += (name ? '<h3 class="task-group-title">' + escapeHtml(name) + '<small>' + items.filter(t => t.done).length + '/' + items.length + ' 完成</small></h3>' : '') +
           '<div class="task-list">' + items.map(t => renderTaskCard(t, false)).join('') + '</div>';
       }
     }
@@ -272,7 +271,7 @@
   }
   function renderCrossDay() {
     const list=Core.filterTasks(tasks,{status:'pending',category:state.category}).slice().sort((a,b)=>Core.proposedAt(a).localeCompare(Core.proposedAt(b)));
-    let html='<div class="cross-day-heading"><h2 class="page-title">跨天待办</h2><button class="text-btn" data-act="back-calendar">返回日历</button></div><p class="ideas-intro">全部日期 · '+(state.category===null ? '全部分类' : escapeHtml(state.category||'未分类'))+' · '+list.length+' 项待办</p><p class="gesture-hint">轻点查看详情 · 左滑删除可撤销</p>';
+    let html='<div class="cross-day-heading"><h2 class="page-title">跨天待办</h2><button class="text-btn" data-act="back-calendar">返回日历</button></div><p class="ideas-intro">全部日期 · '+(state.category===null ? '全部' : escapeHtml(state.category))+' · '+list.length+' 项待办</p><p class="gesture-hint">轻点查看详情 · 左滑后点“确认删除”</p>';
     html+='<div class="task-list cross-day-list">'+list.slice(0,state.crossDayLimit).map(t=>renderTaskCard(t,true)).join('')+'</div>';
     if(!list.length)html+=emptyBlock('没有未完成任务','所有日期的待办都已完成');
     if(list.length>state.crossDayLimit)html+='<button class="load-more" data-act="more-cross-day">再显示 100 条</button>';
@@ -367,7 +366,7 @@
     const values = key === 'category' ? categoryNames() : fieldNames(key);
     return '<label class="field"><span class="field-label">' + label + '</span><select data-stats-field="' + key + '" id="stats-' + key + '">' +
       '<option value=""' + (state.stats[key] === null ? ' selected' : '') + '>全部' + label + '</option>' +
-      ['', ...values].map(v => '<option value="v:' + escapeHtml(v) + '"' + (state.stats[key] === v ? ' selected' : '') + '>' + escapeHtml(v || (key === 'category' ? '未分类' : '未填写')) + '</option>').join('') + '</select></label>';
+      ['', ...values].map(v => '<option value="v:' + escapeHtml(v) + '"' + (state.stats[key] === v ? ' selected' : '') + '>' + escapeHtml(v || (key === 'category' ? '未填写' : '未填写')) + '</option>').join('') + '</select></label>';
   }
   function renderStats() {
     const f = state.stats;
@@ -396,7 +395,7 @@
       [['vendor','按厂商'],['assignee','按负责人'],['vendorAssignee','厂商＋负责人'],['category','按分类 / 模块']].map(([v,label]) => '<option value="' + v + '"' + (f.groupBy === v ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
     if (!groups.length) html += '<p class="search-empty">没有符合筛选条件的任务</p>';
     else html += '<p class="field-hint">点击组名查看对应任务明细。</p><div class="table-scroll" tabindex="0" aria-label="分组统计表"><table><thead><tr><th>分组</th><th>总数</th><th>待办</th><th>完成</th><th>逾期</th></tr></thead><tbody>' +
-      groups.map((g,i) => '<tr><th><button class="group-link" data-group-index="' + i + '">' + g.values.map(v => escapeHtml(v || (f.groupBy === 'category' ? '未分类' : '未填写'))).join(' / ') + '</button><small class="group-caption">完成率 ' + g.pct + '%' + (g.pending ? '<br>最长待办 ' + Core.durationLabel(g.maxPendingMs) : '') + '</small></th><td>' + g.total + '</td><td>' + g.pending + '</td><td>' + g.done + '</td><td class="' + (g.overdue ? 'overdue-text' : '') + '">' + g.overdue + '</td></tr>').join('') + '</tbody></table></div>';
+      groups.map((g,i) => '<tr><th><button class="group-link" data-group-index="' + i + '">' + g.values.map(v => escapeHtml(v || (f.groupBy === 'category' ? '未填写' : '未填写'))).join(' / ') + '</button><small class="group-caption">完成率 ' + g.pct + '%' + (g.pending ? '<br>最长待办 ' + Core.durationLabel(g.maxPendingMs) : '') + '</small></th><td>' + g.total + '</td><td>' + g.pending + '</td><td>' + g.done + '</td><td class="' + (g.overdue ? 'overdue-text' : '') + '">' + g.overdue + '</td></tr>').join('') + '</tbody></table></div>';
     html += '</div><h3 class="section-title">跨天任务明细 · ' + list.length + ' 项</h3>';
     html += '<div class="task-list stats-details">' + list.slice().sort((a,b) => Core.proposedAt(a).localeCompare(Core.proposedAt(b))).slice(0,state.statsLimit).map(t => renderTaskCard(t,true)).join('') + '</div>';
     if (list.length > state.statsLimit) html += '<button class="load-more" data-act="more-stats">再显示 100 条（已显示 ' + state.statsLimit + '/' + list.length + '）</button>';
@@ -410,7 +409,7 @@
     const list=ideas.filter(i=>!q || (i.content+' '+(i.taskId ? ideaTaskTitle(i) : '')).toLowerCase().includes(q))
       .slice().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.createdAt.localeCompare(a.createdAt));
     if (!list.length) return '<div class="search-empty">'+(q ? '没有找到相关随想' : '还没有随想<br>点右下角 +，记下一个想法')+'</div>';
-    return list.map(i=>'<div class="swipe-row"><span class="swipe-hint" aria-hidden="true">删除</span><article class="idea-card" data-idea-open="'+i.id+'" tabindex="0" aria-label="查看编辑随想">'+
+    return list.map(i=>'<div class="swipe-row"><button class="swipe-delete" data-delete-idea="'+i.id+'" tabindex="-1" aria-hidden="true">确认删除</button><article class="idea-card" data-idea-open="'+i.id+'" tabindex="0" aria-label="查看编辑随想">'+
       '<div class="idea-content">'+escapeHtml(i.content)+'</div>'+(i.taskId ? (tasks.some(t=>t.id===i.taskId) ? '<button class="idea-related idea-related-button" data-idea-task="'+i.taskId+'">来自任务：'+escapeHtml(ideaTaskTitle(i))+' ↗</button>' : '<div class="idea-related">来自任务：'+escapeHtml(ideaTaskTitle(i))+'（已删除）</div>') : '')+
       '<div class="idea-meta">'+i.updatedAt.replace('T',' ')+'</div></article></div>').join('');
   }
@@ -518,7 +517,7 @@
     document.getElementById('formProposedAt').textContent = '提出时间：' + state.formProposedAt.replace('T', ' ');
     document.getElementById('fExpectedAt').value = task ? task.expectedAt || '' : '';
     for (const [key,values] of [['category',categoryNames()],['vendor',fieldNames('vendor')],['assignee',fieldNames('assignee')]]) {
-      document.getElementById(key + 'Options').innerHTML = values.map(v => '<option value="' + escapeHtml(v) + '"></option>').join('');
+      document.getElementById(key + 'Options').innerHTML = values.map(v => '<button type="button" data-suggest="f'+key[0].toUpperCase()+key.slice(1)+'" data-value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</button>').join('');
     }
     updateFormAge();
     document.getElementById('fDone').checked = task ? !!task.done : false;
@@ -695,12 +694,24 @@
 
   let deletedTasks = [];
   let deletedIdeas = [];
-  let undoTimer;
+  let undoTimer, undoDeadline = 0;
+  function clearUndo() {
+    deletedTasks=[];deletedIdeas=[];undoDeadline=0;clearInterval(undoTimer);
+    document.getElementById('undoBar').hidden=true;
+  }
+  function updateUndo() {
+    if (!undoDeadline) return;
+    const left=Math.ceil((undoDeadline-Date.now())/1000);
+    if(left<=0){clearUndo();return;}
+    document.getElementById('undoCountdown').textContent=left+'秒';
+    document.getElementById('undoBar').hidden=['taskSheet','ideaSheet','searchSheet'].some(id=>!document.getElementById(id).hidden);
+  }
+  document.getElementById('undoDismiss').addEventListener('click',clearUndo);
   function showUndo(kind) {
     if(kind==='ideas')deletedTasks=[];else deletedIdeas=[];
     const bar=document.getElementById('undoBar');
     document.getElementById('undoLabel').textContent=kind==='ideas' ? '已删除 '+deletedIdeas.length+' 条随想' : '已删除 '+deletedTasks.length+' 项任务';
-    bar.hidden=false;clearTimeout(undoTimer);undoTimer=setTimeout(()=>{deletedTasks=[];deletedIdeas=[];bar.hidden=true;},30000);
+    bar.hidden=false;clearInterval(undoTimer);undoDeadline=Date.now()+8000;updateUndo();undoTimer=setInterval(updateUndo,250);
   }
   function deleteIdea(id) {
     const index=ideas.findIndex(i=>i.id===id);if(index<0)return;const idea=ideas[index];
@@ -721,52 +732,66 @@
   document.getElementById('undoDelete').addEventListener('click', function () {
     if(deletedIdeas.length){
       const next=ideas.slice();for(const entry of deletedIdeas.slice().reverse())if(!next.some(i=>i.id===entry.idea.id))next.splice(Math.min(entry.index,next.length),0,entry.idea);
-      if(!commitIdeas(next))return;deletedIdeas=[];clearTimeout(undoTimer);document.getElementById('undoBar').hidden=true;renderLinkedIdeas();render();toast('已恢复随想');return;
+      if(!commitIdeas(next))return;deletedIdeas=[];clearInterval(undoTimer);undoDeadline=0;document.getElementById('undoBar').hidden=true;renderLinkedIdeas();render();toast('已恢复随想');return;
     }
     const next = tasks.slice();
     for (const entry of deletedTasks.slice().reverse()) {
       if (!next.some(t => t.id === entry.task.id)) next.splice(Math.min(entry.index,next.length),0,entry.task);
     }
     if (!commitTasks(next)) return;
-    deletedTasks = []; clearTimeout(undoTimer);
+    deletedTasks = []; clearInterval(undoTimer);undoDeadline=0;
     document.getElementById('undoBar').hidden = true; render(); toast('已恢复任务');
   });
   document.getElementById('btnDelete').addEventListener('click', function () { if (state.editingId) deleteTask(state.editingId); });
 
-  // Vertical motion remains native scrolling. Only a deliberate horizontal left
-  // swipe deletes a row; checkboxes never start a swipe or open the editor.
+  // A swipe only reveals an explicit delete action. System edge gestures and
+  // vertical scrolling never delete data, and pointer cancellation closes the row.
   let swipe = null, suppressClickUntil = 0;
   const taskMain = document.getElementById('main');
+  function closeSwipeRows(except) {
+    document.querySelectorAll('.swipe-revealed').forEach(row=>{
+      if(row===except)return;row.classList.remove('swipe-revealed');const b=row.querySelector('.swipe-delete');b.tabIndex=-1;b.setAttribute('aria-hidden','true');
+    });
+  }
   taskMain.addEventListener('pointerdown', function (e) {
     const card = e.target.closest('[data-open], [data-idea-open]');
-    if (!card || e.target.closest('button') || e.button !== 0) return;
-    swipe = {card, id:card.dataset.open || card.dataset.ideaOpen, idea:card.hasAttribute('data-idea-open'), pointer:e.pointerId, x:e.clientX, y:e.clientY, dx:0, locked:false};
+    if (!card || e.target.closest('button') || e.button !== 0 || e.clientX<24 || e.clientX>innerWidth-24) return;
+    closeSwipeRows(card.parentElement);
+    swipe = {card, pointer:e.pointerId, x:e.clientX, y:e.clientY, base:card.parentElement.classList.contains('swipe-revealed')?-96:0, dx:0, locked:false};
   });
   taskMain.addEventListener('pointermove', function (e) {
     if (!swipe || e.pointerId !== swipe.pointer) return;
     const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
     if (!swipe.locked && Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { swipe = null; return; }
-    if (!swipe.locked && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    if (!swipe.locked && (dx < -12 || swipe.base && dx>12) && Math.abs(dx) > Math.abs(dy) * 1.4) {
       swipe.locked = true; swipe.card.setPointerCapture(e.pointerId); swipe.card.classList.add('swiping');
       swipe.card.parentElement.classList.add('swipe-active');
     }
-    if (swipe.locked) { swipe.dx = Math.min(0,dx); swipe.card.style.transform = 'translateX(' + Math.max(-140,swipe.dx) + 'px)'; }
+    if (swipe.locked) { swipe.dx = Math.min(0,swipe.base+dx); swipe.card.style.transform = 'translateX(' + Math.max(-110,swipe.dx) + 'px)'; }
   });
   function endSwipe(cancelled) {
     if (!swipe) return;
     const last = swipe; swipe = null;
     last.card.style.transform = ''; last.card.classList.remove('swiping'); last.card.parentElement.classList.remove('swipe-active');
-    if (last.locked) { suppressClickUntil = Date.now() + 500; if (!cancelled && last.dx < -72) { if(last.idea)deleteIdea(last.id);else deleteTask(last.id); } }
+    if (last.locked) {
+      suppressClickUntil = Date.now() + 350;
+      const revealed=!cancelled && last.dx < -60, row=last.card.parentElement,button=row.querySelector('.swipe-delete');
+      row.classList.toggle('swipe-revealed',revealed);button.tabIndex=revealed?0:-1;button.setAttribute('aria-hidden',String(!revealed));
+    }
   }
   taskMain.addEventListener('pointerup', () => endSwipe(false));
   taskMain.addEventListener('pointercancel', () => endSwipe(true));
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('.swipe-row'))closeSwipeRows();});
   taskMain.addEventListener('keydown', function (e) {
     if (e.target.matches('[data-idea-open]') && ['Enter',' '].includes(e.key)) {e.preventDefault();const i=ideas.find(i=>i.id===e.target.dataset.ideaOpen);if(i)openIdea(i);return;}
     if (e.target.matches('[data-open]') && ['Enter',' '].includes(e.key)) { e.preventDefault(); const t = tasks.find(t => t.id === e.target.dataset.open); if (t) openSheet(t); }
   });
 
   document.getElementById('main').addEventListener('click', function (e) {
-    if (Date.now() < suppressClickUntil) { e.preventDefault(); return; }
+    if (Date.now() < suppressClickUntil && !e.target.closest('.swipe-delete')) { e.preventDefault(); return; }
+    const deletion=e.target.closest('.swipe-delete');
+    if(deletion){if(deletion.closest('.swipe-revealed')){if(deletion.dataset.deleteTask)deleteTask(deletion.dataset.deleteTask);else deleteIdea(deletion.dataset.deleteIdea);}return;}
+    const revealed=e.target.closest('.swipe-revealed');if(revealed){closeSwipeRows();return;}
     const advancedSummary=e.target.closest('#statsAdvanced > summary');if(advancedSummary){state.statsExpanded=!advancedSummary.parentElement.open;return;}
     const ideaTask=e.target.closest('[data-idea-task]');if(ideaTask){const t=tasks.find(t=>t.id===ideaTask.dataset.ideaTask);if(t)openSheet(t);return;}
     const idea=e.target.closest('[data-idea-open]');if(idea){const item=ideas.find(i=>i.id===idea.dataset.ideaOpen);if(item)openIdea(item);return;}
@@ -853,7 +878,7 @@
       else if (a === 'clear') {
         if (confirm('确定清空全部任务吗？随想将保留。此操作不可撤销。')) {
           if (!commitTasks([])) return;
-          deletedTasks = []; deletedIdeas = []; clearTimeout(undoTimer); document.getElementById('undoBar').hidden = true;
+          deletedTasks = []; deletedIdeas = []; clearInterval(undoTimer);undoDeadline=0; document.getElementById('undoBar').hidden = true;
           render(true);
           toast('已清空全部任务');
         }
@@ -914,7 +939,7 @@
         if (oldIdeas === null) localStorage.removeItem(IDEAS_KEY); else localStorage.setItem(IDEAS_KEY,oldIdeas);
         throw new Error('存储空间不足，未导入');
       }
-      deletedTasks = []; deletedIdeas = []; clearTimeout(undoTimer); document.getElementById('undoBar').hidden = true;
+      deletedTasks = []; deletedIdeas = []; clearInterval(undoTimer);undoDeadline=0; document.getElementById('undoBar').hidden = true;
       tasks = data.tasks;
       if (data.settings) settings = data.settings;
       if (data.ideas!==null) ideas = data.ideas;
@@ -954,6 +979,30 @@
     const value = state.formProposedAt;
     document.getElementById('formAge').textContent = Core.validDateTime(value) ? ageText({proposedAt:value}) : '';
   }
+  // Keep suggestions in normal document flow: Android's native datalist popup
+  // can float over unrelated fields when the IME resizes a scrolled WebView.
+  document.getElementById('taskForm').addEventListener('click',e=>{
+    const option=e.target.closest('[data-suggest]');if(!option)return;
+    const input=document.getElementById(option.dataset.suggest);input.value=option.dataset.value;
+    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+  });
+  function keepInputVisible() {
+    const active=document.activeElement,body=active&&active.closest('.sheet-body');
+    if(!body || !active.matches('input,textarea,select'))return;
+    const box=body.getBoundingClientRect(),rect=active.getBoundingClientRect();
+    if(rect.bottom>box.bottom-12)body.scrollTop+=rect.bottom-box.bottom+12;
+    else if(rect.top<box.top+12)body.scrollTop-=box.top+12-rect.top;
+  }
+  function syncVisibleViewport() {
+    const v=window.visualViewport,height=v?v.height:innerHeight,offset=v?v.offsetTop:0;
+    document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-height-offset)+'px');
+    document.documentElement.style.setProperty('--sheet-visible-height',Math.max(120,height-12)+'px');
+    requestAnimationFrame(keepInputVisible);
+  }
+  if(window.visualViewport){visualViewport.addEventListener('resize',syncVisibleViewport);visualViewport.addEventListener('scroll',syncVisibleViewport);}
+  window.addEventListener('resize',syncVisibleViewport);
+  document.addEventListener('focusin',()=>{syncVisibleViewport();setTimeout(keepInputVisible,180);});
+  syncVisibleViewport();
   setInterval(function () {
     if (document.hidden) return;
     document.querySelectorAll('[data-age-id]').forEach(el => {
@@ -970,7 +1019,7 @@
     if ((settings.theme || 'system') === 'system') applyTheme();
   });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) render();
+    if (!document.hidden) { updateUndo(); render(); }
   });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {

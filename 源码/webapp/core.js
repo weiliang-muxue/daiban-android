@@ -35,7 +35,14 @@
     if (hours) return hours + '小时' + (minutes % 60 ? minutes % 60 + '分钟' : '');
     return minutes + '分钟';
   }
-  function isOverdue(t, now = Date.now()) { return !t.done && !!t.expectedAt && new Date(t.expectedAt).getTime() < now; }
+  function expectedDeadline(t) {
+    if (!t.expectedAt) return NaN;
+    const date = t.expectedAt.slice(0, 10);
+    if (!validDate(date)) return NaN;
+    const parts = date.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2] + 1).getTime();
+  }
+  function isOverdue(t, now = Date.now()) { return !t.done && now >= expectedDeadline(t); }
   function rangeFor(preset, today, weekStart = 1) {
     const d = parseDate(today), year = d.getFullYear(), month = d.getMonth();
     if (preset === 'week') { const from = addDays(today, -((d.getDay() - weekStart + 7) % 7)); return {from, to:addDays(from,6)}; }
@@ -85,9 +92,10 @@
       for (const key of ['category', 'vendor', 'assignee']) {
         if (t[key] != null && (typeof t[key] !== 'string' || t[key].length > (key === 'category' ? 30 : 60))) throw new Error('分类、厂商或负责人无效或过长');
       }
-      for (const key of ['proposedAt', 'expectedAt', 'completedAt']) {
-        if (t[key] != null && t[key] !== '' && !validDateTime(t[key])) throw new Error('提出、期望或完成时间无效');
+      for (const key of ['proposedAt', 'completedAt']) {
+        if (t[key] != null && t[key] !== '' && !validDateTime(t[key])) throw new Error('提出或完成时间无效');
       }
+      if (t.expectedAt && !validDate(t.expectedAt) && !validDateTime(t.expectedAt)) throw new Error('期望完成日期无效');
       if (t.time && (typeof t.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time))) throw new Error('任务时间无效');
       const id = t.id == null ? uid() : t.id;
       if (!safeId(id) || ids.has(id)) throw new Error('任务标识无效或重复');
@@ -109,7 +117,7 @@
         repeat: ['daily', 'weekly', 'monthly'].includes(t.repeat) ? t.repeat : 'none',
         subtasks, done: !!t.done, progress, createdAt: Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
         category: (t.category || '').trim(), vendor: (t.vendor || '').trim(), assignee: (t.assignee || '').trim(),
-        proposedAt: proposedAt(t), expectedAt: t.expectedAt || '', completedAt: t.done ? t.completedAt || '' : '' };
+        proposedAt: proposedAt(t), expectedAt: (t.expectedAt || '').slice(0, 10), completedAt: t.done ? t.completedAt || '' : '' };
       for (const key of ['repeatSeriesId', 'repeatFromId', 'repeatNextId']) {
         if (t[key] != null) { if (!safeId(t[key])) throw new Error('重复任务标识无效'); item[key] = t[key]; }
       }
@@ -159,5 +167,5 @@
       ideas:currentIdeas.concat(addedIdeas),addedIdeas:addedIdeas.length};
   }
   return { uid, validDate, addDays, normalizeTasks, normalizeSettings, normalizeIdeas, toggleTask, validateBackup, mergeBackup,
-    localDateTime, validDateTime, proposedAt, elapsedMs, durationLabel, isOverdue, rangeFor, filterTasks, summarize, groupTasks };
+    localDateTime, validDateTime, proposedAt, elapsedMs, durationLabel, expectedDeadline, isOverdue, rangeFor, filterTasks, summarize, groupTasks };
 });

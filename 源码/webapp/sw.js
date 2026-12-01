@@ -1,5 +1,5 @@
 /* 离线缓存：应用外壳 */
-var CACHE_NAME = 'daily-tasks-v1.3.0';
+var CACHE_NAME = 'daily-tasks-v1.4.0';
 var APP_SHELL = [
   './',
   './index.html',

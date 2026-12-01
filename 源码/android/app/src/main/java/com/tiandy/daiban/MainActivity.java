@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         setContentView(webView);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

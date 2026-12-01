@@ -80,14 +80,14 @@
   function createWorkbook(tasks, options = {}) {
     const now=options.now == null ? Date.now() : options.now, title=options.title || '任务表格', by=options.groupBy || 'vendor';
     const scope=(options.scope || '全部日期')+'；共 '+tasks.length+' 条；导出时间 '+Core.localDateTime(now).replace('T',' ')+'；状态与时长截至导出时。';
-    const headers=['序号','任务名称','任务描述','分类 / 模块','任务厂商','任务负责人','提出时间','期望完成时间','已提出时长 / 完成用时','用时（小时）','任务状态','优先级','完成时间','记录日期'];
+    const headers=['序号','任务名称','任务描述','分类 / 模块','任务厂商','任务负责人','提出时间','期望完成日期','已提出时长 / 完成用时','用时（小时）','任务状态','优先级','完成时间','记录日期'];
     const rows=tasks.slice().sort((a,b)=>Core.proposedAt(a).localeCompare(Core.proposedAt(b))||a.id.localeCompare(b.id)).map((t,i)=>{
       const known=!t.done || !!t.completedAt, elapsed=known ? Core.elapsedMs(t,now) : null;
-      return [i+1,t.title,t.note,t.category,t.vendor,t.assignee,dateCell(Core.proposedAt(t)),dateCell(t.expectedAt),known ? Core.durationLabel(elapsed) : '完成时间未记录',
+      return [i+1,t.title,t.note,t.category,t.vendor,t.assignee,dateCell(Core.proposedAt(t)),dateCell((t.expectedAt||'').slice(0,10),true),known ? Core.durationLabel(elapsed) : '完成时间未记录',
         {value:known ? Math.round(elapsed/36000)/100 : null,style:3},t.done ? '已完成' : Core.isOverdue(t,now) ? '已逾期' : '待办',({high:'高',medium:'中',low:'低'})[t.priority] || '中',dateCell(t.completedAt),dateCell(t.date,true)];
     });
     const labels=by==='vendorAssignee' ? ['厂商','负责人'] : [{vendor:'厂商',assignee:'负责人',category:'分类 / 模块'}[by] || '厂商'];
-    const groups=Core.groupTasks(tasks,by,now).map(g=>[...g.values.map(v=>v || (by==='category' ? '未分类' : '未填写')),g.total,g.pending,g.done,g.overdue,{value:g.total ? g.done/g.total : 0,style:8},g.pending ? Core.durationLabel(g.maxPendingMs) : '—']);
+    const groups=Core.groupTasks(tasks,by,now).map(g=>[...g.values.map(v=>v || (by==='category' ? '未填写' : '未填写')),g.total,g.pending,g.done,g.overdue,{value:g.total ? g.done/g.total : 0,style:8},g.pending ? Core.durationLabel(g.maxPendingMs) : '—']);
     const sheets=[worksheet(title,scope,headers,[7,28,48,20,24,20,22,22,24,16,14,10,22,16],rows),
       worksheet('分组统计',scope,[...labels,'总数','待办','完成','逾期','完成率','最长待办时长'],[...labels.map(()=>24),10,10,10,10,12,24],groups)];
     const files={
