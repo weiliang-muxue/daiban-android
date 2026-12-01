@@ -1,10 +1,11 @@
 /* 离线缓存：应用外壳 */
-var CACHE_NAME = 'daily-tasks-v1';
+var CACHE_NAME = 'daily-tasks-v1.1.0';
 var APP_SHELL = [
   './',
   './index.html',
   './app.css',
   './app.js',
+  './core.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -24,7 +25,7 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (key) {
-        return key !== CACHE_NAME;
+        return key.startsWith('daily-tasks-') && key !== CACHE_NAME;
       }).map(function (key) {
         return caches.delete(key);
       }));

@@ -14,3 +14,4 @@ playwright-report/
 *.key
 .env*
 exe/*v1.0.apk
+预览/*.png

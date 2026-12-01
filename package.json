@@ -1,0 +1,16 @@
+{
+  "name": "daiban",
+  "version": "1.1.0",
+  "private": true,
+  "description": "每日任务：离线安卓任务记录应用",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/core.test.cjs && node tests/ui.cjs",
+    "test:core": "node --test tests/core.test.cjs",
+    "test:ui": "node tests/ui.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "devDependencies": { "playwright": "1.62.1" }
+}

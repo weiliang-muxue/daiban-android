@@ -2,13 +2,15 @@
 (function () {
   'use strict';
 
+  const Core = window.TaskCore;
+  let startupError = '';
   const TASKS_KEY = 'daily_tasks_v1';
   const SETTINGS_KEY = 'daily_settings_v1';
   const PRIORITY = { high: '高', medium: '中', low: '低' };
   const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
   const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
-  let tasks = load(TASKS_KEY, null);
+  let tasks = load(TASKS_KEY, []);
   let settings = load(SETTINGS_KEY, { theme: 'system', weekStart: 1 });
   let state = {
     tab: 'tasks',
@@ -27,11 +29,13 @@
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
+      startupError = '本地数据读取失败，原数据未被覆盖。请从备份恢复。';
       return fallback;
     }
   }
   function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 存储不可用 */ }
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { alert('保存失败：存储空间不足或不可用，本次修改未保存。请先导出备份。'); return false; }
   }
   function pad(n) { return String(n).padStart(2, '0'); }
   function todayStr() { return fmtDate(new Date()); }
@@ -46,15 +50,6 @@
     const d = parseDate(s);
     d.setDate(d.getDate() + n);
     return fmtDate(d);
-  }
-  function nextRepeatDate(date, repeat) {
-    if (repeat === 'daily') return addDays(date, 1);
-    if (repeat === 'weekly') return addDays(date, 7);
-    if (repeat === 'monthly') {
-      const d = parseDate(date);
-      return fmtDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
-    }
-    return null;
   }
   function weekday(s) { return WEEKDAYS[parseDate(s).getDay()]; }
   function mdLabel(s) {
@@ -75,18 +70,15 @@
     return addDays(s, -diff);
   }
 
-  /* ---------- 首次使用：示例数据 ---------- */
-  if (!Array.isArray(tasks)) {
-    const t = todayStr();
-    tasks = [
-      { id: uid(), title: '查看今日工作安排', note: '示例任务，可在任务卡片右上角编辑', date: t, time: '09:00', priority: 'high', done: true, createdAt: Date.now() },
-      { id: uid(), title: '完成项目方案初稿', note: '', date: t, time: '14:00', priority: 'high', done: false, createdAt: Date.now() },
-      { id: uid(), title: '回复重要邮件', note: '', date: t, time: '', priority: 'medium', done: false, createdAt: Date.now() },
-      { id: uid(), title: '阅读 20 分钟', note: '', date: t, time: '21:00', priority: 'low', done: false, createdAt: Date.now() },
-      { id: uid(), title: '整理本周会议纪要', note: '', date: addDays(t, 1), time: '', priority: 'medium', done: false, createdAt: Date.now() },
-      { id: uid(), title: '周末运动计划', note: '', date: addDays(t, 3), time: '', priority: 'low', done: false, createdAt: Date.now() }
-    ];
-    save(TASKS_KEY, tasks);
+  // Preserve the v1 storage key so an in-place APK upgrade retains all tasks.
+  try { tasks = Core.normalizeTasks(tasks); }
+  catch (e) { tasks = []; startupError = '本地数据格式异常，原数据未被覆盖。请从备份恢复。'; }
+  settings = Core.normalizeSettings(settings);
+  function commitTasks(next) {
+    if (startupError) { alert(startupError); return false; }
+    if (!save(TASKS_KEY, next)) return false;
+    tasks = next;
+    return true;
   }
 
   /* ---------- 数据派生 ---------- */
@@ -112,7 +104,7 @@
   }
   function calcStreak() {
     let d = todayStr();
-    if (infoOf(d).total === 0) d = addDays(d, -1);
+    if (infoOf(d).total === 0 || infoOf(d).done < infoOf(d).total) d = addDays(d, -1);
     let n = 0;
     for (let i = 0; i < 365; i++) {
       const info = infoOf(d);
@@ -123,21 +115,23 @@
 
   /* ---------- 完成状态图标 ---------- */
   function statusIcon(info, small) {
+    const label = info.total ? '已完成 ' + info.done + '/' + info.total : '无任务';
+    const a11y = ' role="img" aria-label="' + label + '"';
     const size = small ? 14 : 22;
     const r = small ? 6 : 9;
     const c = 2 * Math.PI * r;
     const center = small ? 7 : 11;
     if (info.total === 0) {
-      return '<span class="status-icon si-empty"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + center + '" cy="' + center + '" r="' + (small ? 1.8 : 3) + '" fill="currentColor"/></svg></span>';
+      return '<span class="status-icon si-empty"' + a11y + '><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + center + '" cy="' + center + '" r="' + (small ? 1.8 : 3) + '" fill="currentColor"/></svg></span>';
     }
     if (info.done === info.total) {
       const check = small
         ? 'M4.7 7 L6.2 8.5 L9.3 5.3'
         : 'M7.6 11 L9.8 13.2 L14.2 8.6';
-      return '<span class="status-icon si-done"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + center + '" cy="' + center + '" r="' + r + '" fill="currentColor"/><path d="' + check + '" fill="none" stroke="#fff" stroke-width="' + (small ? 1.6 : 2) + '" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+      return '<span class="status-icon si-done"' + a11y + '><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + center + '" cy="' + center + '" r="' + r + '" fill="currentColor"/><path d="' + check + '" fill="none" stroke="#fff" stroke-width="' + (small ? 1.6 : 2) + '" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
     }
     const dash = (info.done / info.total) * c;
-    return '<span class="status-icon si-partial"><svg viewBox="0 0 ' + size + ' ' + size + '">' +
+    return '<span class="status-icon si-partial"' + a11y + '><svg viewBox="0 0 ' + size + ' ' + size + '">' +
       '<circle cx="' + center + '" cy="' + center + '" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="' + (small ? 2 : 3) + '"/>' +
       '<circle cx="' + center + '" cy="' + center + '" r="' + r + '" fill="none" stroke="currentColor" stroke-width="' + (small ? 2 : 3) + '" stroke-linecap="round" stroke-dasharray="' + dash.toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + center + ' ' + center + ')"/></svg></span>';
   }
@@ -147,7 +141,8 @@
     return '<div class="date-nav">' +
       '<button class="nav-arrow" data-act="prev" aria-label="上一个">' +
       '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="m14.7 5.3-6.7 6.7 6.7 6.7 1.4-1.4L10.5 12l5.6-5.3z"/></svg></button>' +
-      '<div class="date-label"><strong>' + title + '</strong><small>' + sub + '</small></div>' +
+      '<label class="date-label"><strong>' + title + '</strong><small>' + sub + ' · 选择日期</small>' +
+      '<input id="jumpDate" aria-label="跳转到日期" type="date" min="1900-01-01" max="9999-12-31" value="' + state.cursor + '"></label>' +
       '<button class="nav-arrow" data-act="next" aria-label="下一个">' +
       '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="m9.3 5.3-1.4 1.4 5.6 5.3-5.6 5.3 1.4 1.4 6.7-6.7z"/></svg></button>' +
       '</div>';
@@ -172,11 +167,11 @@
     const streak = calcStreak();
 
     let msg;
-    if (info.total === 0) msg = '今天还没有安排任务';
-    else if (info.pct === 100) msg = '太棒了，今天全部完成！';
+    if (info.total === 0) msg = '这一天还没有安排任务';
+    else if (info.pct === 100) msg = '全部任务已完成！';
     else msg = '还有 ' + (info.total - info.done) + ' 项待完成';
 
-    let html = dateNav(addDays(d, -1), addDays(d, 1), mdLabel(d), weekday(d) + (d === todayStr() ? ' · 今天' : ''));
+    let html = dateNav(addDays(d, -1), addDays(d, 1), mdLabel(d), parseDate(d).getFullYear() + '年 · ' + weekday(d) + (d === todayStr() ? ' · 今天' : ''));
 
     html += '<div class="progress-card">' +
       '<div class="ring-wrap">' +
@@ -203,13 +198,14 @@
       html += '<div class="task-list">' + filtered.map(function (t) {
         const tag = PRIORITY[t.priority] || '中';
         return '<article class="task-card' + (t.done ? ' done' : '') + '" data-priority="' + (t.priority || 'medium') + '">' +
-          '<button class="task-check' + (t.done ? ' done' : '') + '" data-toggle="' + t.id + '" aria-label="切换完成状态">' +
+          '<button class="task-check' + (t.done ? ' done' : '') + '" data-toggle="' + t.id + '" aria-label="切换完成状态" aria-pressed="' + !!t.done + '">' +
           '<svg viewBox="0 0 24 24" width="17" height="17"><path fill="currentColor" d="m9.6 16.2-3.5-3.5-1.4 1.4 4.9 4.9 9.2-9.2-1.4-1.4z"/></svg></button>' +
           '<div class="task-body"><div class="task-title">' + escapeHtml(t.title) + '</div>' +
           '<div class="task-meta"><span class="tag"><i class="dot dot-' + (t.priority || 'medium') + '"></i>' + tag + '优先</span>' +
           (t.time ? '<span class="tag tag-time">' + escapeHtml(t.time) + '</span>' : '') + '</div>' +
           (t.subtasks && t.subtasks.length ? '<span class="tag"><i class="dot dot-low"></i>子任务 ' + t.subtasks.filter(function (s) { return s.done; }).length + '/' + t.subtasks.length + '</span>' : '') +
           (t.repeat && t.repeat !== 'none' ? '<span class="tag">' + ({ daily: '每天', weekly: '每周', monthly: '每月' }[t.repeat] || '') + '重复</span>' : '') +
+          (!t.done && Core.progressOf(t) > 0 ? '<div class="task-progress" role="progressbar" aria-label="任务进度" aria-valuenow="' + Core.progressOf(t) + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + Core.progressOf(t) + '%"></span></div><small class="progress-caption">进度 ' + Core.progressOf(t) + '%</small>' : '') +
           (t.note ? '<div class="task-note">' + escapeHtml(t.note) + '</div>' : '') +
           '</div>' +
           '<button class="task-edit" data-edit="' + t.id + '" aria-label="编辑任务">' +
@@ -230,7 +226,7 @@
     days.forEach(function (d) { const i = infoOf(d); totalDone += i.done; totalTasks += i.total; });
 
     let html = dateNav(addDays(start, -7), addDays(start, 7), mdLabel(start) + ' - ' + mdLabel(end),
-      '本周完成 ' + totalDone + '/' + totalTasks + ' 项');
+      parseDate(start).getFullYear() + '年 · 该周完成 ' + totalDone + '/' + totalTasks + ' 项');
 
     html += '<div class="week-strip">' + days.map(function (d) {
       const info = infoOf(d);
@@ -294,9 +290,9 @@
     html += '</div></div>';
 
     const pct = monthTotal ? Math.round(monthDone / monthTotal * 100) : 0;
-    html += '<div class="chart-card"><h3>本月概览</h3>' +
+    html += '<div class="chart-card"><h3>当月概览</h3>' +
       '<div class="stat-grid" style="margin-bottom:0">' +
-      '<div class="stat-card a"><div class="num">' + monthTotal + '</div><div class="lbl">本月任务</div></div>' +
+      '<div class="stat-card a"><div class="num">' + monthTotal + '</div><div class="lbl">当月任务</div></div>' +
       '<div class="stat-card b"><div class="num">' + monthDone + '</div><div class="lbl">已完成</div></div>' +
       '</div><div class="legend"><span>完成率 <strong style="color:var(--text)">' + pct + '%</strong></span>' +
       '<span><i style="background:var(--success)"></i>全部完成</span><span><i style="background:var(--warning)"></i>部分完成</span></div></div>';
@@ -364,7 +360,7 @@
       '<button class="setting-row danger-row" data-act="clear"><span class="label">清空全部任务</span><span class="value">›</span></button>' +
       '</div>' +
       '<div class="about-card"><div class="logo">✓</div><strong>每日任务</strong><br>' +
-      '本地存储 · 无需联网 · 数据仅保存在本机<br>版本 1.0 · 为小米 13 优化</div>';
+      '离线使用 · 无广告 · 无账号<br>版本 1.1.0 · 适配手机屏幕<br>时间仅用于记录，不发送提醒。<br>卸载会删除本地数据，请定期导出备份。</div>';
   }
 
   /* ---------- 渲染入口 ---------- */
@@ -389,6 +385,7 @@
     } else {
       main.innerHTML = renderSettings();
     }
+    if (startupError) main.insertAdjacentHTML('afterbegin', '<div class="error-banner" role="alert">' + escapeHtml(startupError) + '</div>');
     main.scrollTop = resetScroll ? 0 : prevScroll;
   }
 
@@ -403,6 +400,7 @@
     document.getElementById('fNote').value = task ? (task.note || '') : '';
     document.getElementById('fDate').value = task ? task.date : state.cursor;
     document.getElementById('fTime').value = task ? (task.time || '') : '';
+    document.getElementById('fProgress').value = task ? Core.progressOf(task) : 0;
     document.getElementById('fSubtask').value = '';
     document.getElementById('btnDelete').hidden = !task;
     syncPriorityChips();
@@ -431,10 +429,11 @@
   }
   function renderSubtasks() {
     var box = document.getElementById('subtaskList');
+    updateProgressInput();
     if (!state.draftSubtasks.length) { box.innerHTML = ''; return; }
     box.innerHTML = state.draftSubtasks.map(function (s) {
       return '<div class="subtask-item' + (s.done ? ' done' : '') + '">' +
-        '<button type="button" class="st-check' + (s.done ? ' done' : '') + '" data-st-toggle="' + s.id + '">' +
+        '<button type="button" class="st-check' + (s.done ? ' done' : '') + '" data-st-toggle="' + s.id + '" aria-label="切换子任务完成状态" aria-pressed="' + s.done + '">' +
         '<svg viewBox="0 0 24 24"><path fill="currentColor" d="m9.6 16.2-3.5-3.5-1.4 1.4 4.9 4.9 9.2-9.2-1.4-1.4z"/></svg></button>' +
         '<span class="st-title">' + escapeHtml(s.title) + '</span>' +
         '<button type="button" class="st-del" data-st-del="' + s.id + '" aria-label="删除子任务">×</button></div>';
@@ -444,6 +443,7 @@
     var input = document.getElementById('fSubtask');
     var title = input.value.trim();
     if (!title) return;
+    if (state.draftSubtasks.length >= 100) { toast('每条任务最多 100 个子任务'); return; }
     state.draftSubtasks.push({ id: uid(), title: title, done: false });
     input.value = '';
     renderSubtasks();
@@ -490,7 +490,8 @@
     const dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#12141C' : '#5B6CFF');
+    if (meta) meta.setAttribute('content', dark ? '#14161D' : '#4A67E8');
+    if (window.AndroidBackup) window.AndroidBackup.setDarkMode(dark);
   }
 
   /* ---------- 事件绑定 ---------- */
@@ -566,10 +567,14 @@
 
   document.getElementById('taskForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (document.getElementById('fSubtask').value.trim()) addSubtask();
     const title = document.getElementById('fTitle').value.trim();
     const date = document.getElementById('fDate').value;
-    if (!title || !date) return;
+    if (!title || !Core.validDate(date)) return;
+    const wasEditing = !!state.editingId;
+    const original = tasks.find(t => t.id === state.editingId);
     const item = {
+      ...(original || {}),
       id: state.editingId || uid(),
       title: title,
       note: document.getElementById('fNote').value.trim(),
@@ -579,25 +584,25 @@
       repeat: state.formRepeat,
       subtasks: state.draftSubtasks.slice(),
       done: false,
-      createdAt: Date.now()
+      progress: Number(document.getElementById('fProgress').value),
+      createdAt: original ? original.createdAt : Date.now()
     };
-    if (state.editingId) {
-      const i = tasks.findIndex(function (t) { return t.id === state.editingId; });
-      if (i >= 0) { item.done = tasks[i].done; tasks[i] = item; }
-    } else {
-      tasks.push(item);
-    }
-    save(TASKS_KEY, tasks);
+    item.done = item.subtasks.length ? item.subtasks.every(s => s.done) : item.progress === 100;
+    item.progress = Core.progressOf(item);
+    if (!original || original.date !== date || original.repeat !== item.repeat) item.repeatAnchorDay = parseDate(date).getDate();
+    const next = tasks.map(t => t.id === item.id ? item : t);
+    if (!wasEditing) next.push(item);
+    const generated = Core.ensureNext(next, item);
+    if (!commitTasks(next)) return;
     state.cursor = date;
     closeSheet();
     render(true);
-    toast(state.editingId ? '任务已更新' : '任务已添加');
+    toast(generated ? '已完成，下次任务已生成' : wasEditing ? '任务已更新' : '任务已添加');
   });
 
   document.getElementById('btnDelete').addEventListener('click', function () {
     if (!state.editingId || !confirm('确定删除这条任务吗？')) return;
-    tasks = tasks.filter(function (t) { return t.id !== state.editingId; });
-    save(TASKS_KEY, tasks);
+    if (!commitTasks(tasks.filter(function (t) { return t.id !== state.editingId; }))) return;
     closeSheet();
     render();
     toast('任务已删除');
@@ -608,26 +613,13 @@
     if (toggle) {
       const t = tasks.find(function (x) { return x.id === toggle.dataset.toggle; });
       if (t) {
-        t.done = !t.done;
-        let msg = t.done ? '已完成，干得漂亮！' : '';
-        if (t.done && t.repeat && t.repeat !== 'none') {
-          const nd = nextRepeatDate(t.date, t.repeat);
-          const exists = nd && tasks.some(function (x) {
-            return x.title === t.title && x.date === nd && !x.done;
-          });
-          if (nd && !exists) {
-            tasks.push({
-              id: uid(), title: t.title, note: t.note || '', date: nd, time: t.time || '',
-              priority: t.priority, repeat: t.repeat,
-              subtasks: (t.subtasks || []).map(function (s) { return { id: uid(), title: s.title, done: false }; }),
-              done: false, createdAt: Date.now()
-            });
-            msg = '已完成，下次任务已自动生成';
-          }
-        }
-        save(TASKS_KEY, tasks);
+        const next = Core.toggleTask(tasks, t.id);
+        const changed = next.find(x => x.id === t.id);
+        const generated = next.length > tasks.length;
+        if (!commitTasks(next)) return;
         render();
-        if (msg) toast(msg);
+        toast(changed.done ? (generated ? '已完成，下次任务已生成' : '任务已完成') :
+          changed.repeatNextId ? '已取消完成；已生成的下次任务保留' : '已取消完成');
       }
       return;
     }
@@ -657,9 +649,11 @@
     if (seg) {
       const btn = e.target.closest('button[data-val]');
       if (!btn) return;
-      if (seg.dataset.seg === 'theme') settings.theme = btn.dataset.val;
-      else settings.weekStart = Number(btn.dataset.val);
-      save(SETTINGS_KEY, settings);
+      const next = { ...settings };
+      if (seg.dataset.seg === 'theme') next.theme = btn.dataset.val;
+      else next.weekStart = Number(btn.dataset.val);
+      if (!save(SETTINGS_KEY, next)) return;
+      settings = next;
       applyTheme();
       render();
       return;
@@ -668,11 +662,13 @@
     if (act) {
       const a = act.dataset.act;
       if (a === 'export') exportData();
-      else if (a === 'import') document.getElementById('importFile').click();
+      else if (a === 'import') {
+        if (window.AndroidBackup) window.AndroidBackup.importBackup();
+        else document.getElementById('importFile').click();
+      }
       else if (a === 'clear') {
         if (confirm('确定清空全部任务吗？此操作不可撤销。')) {
-          tasks = [];
-          save(TASKS_KEY, tasks);
+          if (!commitTasks([])) return;
           render(true);
           toast('已清空全部任务');
         }
@@ -682,50 +678,62 @@
 
   /* ---------- 导入导出 ---------- */
   function exportData() {
-    const payload = { app: '每日任务', version: 1, exportedAt: new Date().toISOString(), tasks: tasks, settings: settings };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    let raw;
+    try { raw = startupError ? localStorage.getItem(TASKS_KEY) : null; }
+    catch (e) { alert('无法读取本地存储'); return; }
+    const payload = raw || JSON.stringify({ app: '每日任务', version: 2, exportedAt: new Date().toISOString(), tasks, settings }, null, 2);
+    const filename = '每日任务备份-' + todayStr() + '.json';
+    if (window.AndroidBackup) { window.AndroidBackup.exportBackup(filename, payload); return; }
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url;
-    a.download = '每日任务备份-' + todayStr() + '.json';
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('备份已导出');
+    a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('已开始下载备份');
   }
+  function importBackup(text) {
+    try {
+      const data = Core.validateBackup(JSON.parse(text));
+      if (!confirm('备份包含 ' + data.tasks.length + ' 条任务。导入将覆盖当前任务，是否继续？')) return;
+      const oldTasks = localStorage.getItem(TASKS_KEY), oldSettings = localStorage.getItem(SETTINGS_KEY);
+      try {
+        localStorage.setItem(TASKS_KEY, JSON.stringify(data.tasks));
+        if (data.settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(data.settings));
+      } catch (e) {
+        if (oldTasks === null) localStorage.removeItem(TASKS_KEY); else localStorage.setItem(TASKS_KEY, oldTasks);
+        if (oldSettings === null) localStorage.removeItem(SETTINGS_KEY); else localStorage.setItem(SETTINGS_KEY, oldSettings);
+        throw new Error('存储空间不足，未导入');
+      }
+      tasks = data.tasks;
+      if (data.settings) settings = data.settings;
+      startupError = '';
+      applyTheme(); state.cursor = todayStr(); render(true);
+      toast('已导入 ' + tasks.length + ' 条任务');
+    } catch (err) { alert('导入失败：' + err.message); }
+  }
+  window.receiveBackup = importBackup;
+  window.backupResult = msg => toast(msg);
   document.getElementById('importFile').addEventListener('change', function (e) {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { alert('备份文件不能超过 5 MB'); return; }
     const reader = new FileReader();
-    reader.onload = function () {
-      try {
-        const data = JSON.parse(reader.result);
-        const list = Array.isArray(data) ? data : data.tasks;
-        if (!Array.isArray(list)) throw new Error('格式不正确');
-        if (!confirm('导入将覆盖当前全部任务，确定继续吗？')) return;
-        tasks = list.filter(function (t) { return t && t.title && t.date; }).map(function (t) {
-          return {
-            id: t.id || uid(), title: String(t.title), note: t.note || '',
-            date: t.date, time: t.time || '', priority: PRIORITY[t.priority] ? t.priority : 'medium',
-            repeat: t.repeat || 'none',
-            subtasks: Array.isArray(t.subtasks) ? t.subtasks.map(function (s) { return { id: s.id || uid(), title: s.title, done: !!s.done }; }) : [],
-            done: !!t.done, createdAt: t.createdAt || Date.now()
-          };
-        });
-        if (data.settings) {
-          settings = Object.assign({ theme: 'system', weekStart: 1 }, data.settings);
-          save(SETTINGS_KEY, settings);
-          applyTheme();
-        }
-        save(TASKS_KEY, tasks);
-        state.cursor = todayStr();
-        render(true);
-        toast('已导入 ' + tasks.length + ' 条任务');
-      } catch (err) {
-        alert('导入失败：文件格式不正确');
-      }
-      e.target.value = '';
-    };
+    reader.onload = () => importBackup(reader.result);
+    reader.onerror = () => alert('文件读取失败，请重试');
     reader.readAsText(file);
+  });
+  function updateProgressInput() {
+    const input = document.getElementById('fProgress');
+    input.disabled = state.draftSubtasks.length > 0;
+    if (input.disabled) input.value = Core.progressOf({ subtasks: state.draftSubtasks });
+    document.getElementById('progressValue').textContent = input.value + '%' + (input.disabled ? '（按子任务计算）' : '');
+  }
+  document.getElementById('fProgress').addEventListener('input', updateProgressInput);
+  document.getElementById('main').addEventListener('change', function (e) {
+    if (e.target.id === 'jumpDate' && Core.validDate(e.target.value)) { state.cursor = e.target.value; render(true); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeSheet(); closeSearch(); }
   });
 
   /* ---------- 启动 ---------- */
@@ -737,7 +745,7 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) render();
   });
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function () { /* 本地预览可忽略 */ });
     });

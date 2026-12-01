@@ -49,7 +49,7 @@ svg { display: block; }
 
 /* ============ 应用外壳 ============ */
 .app-shell {
-  position: relative; width: 100%; max-width: 480px; min-height: 100dvh;
+  position: relative; width: 100%; max-width: 480px; height: 100vh; height: 100dvh;
   margin: 0 auto; background: var(--bg);
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -64,6 +64,7 @@ svg { display: block; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .brand { display: flex; align-items: center; gap: 9px; }
+.topbar-actions { display: flex; align-items: center; gap: 4px; }
 .brand-mark {
   width: 28px; height: 28px; border-radius: 8px;
   background: var(--primary); color: #fff; display: grid; place-items: center;
@@ -90,7 +91,7 @@ svg { display: block; }
 
 /* ============ 主内容 ============ */
 .main {
-  flex: 1; padding: 14px 14px calc(var(--nav-h) + var(--safe-bottom) + 80px);
+  flex: 1; min-height: 0; padding: 14px 14px calc(var(--nav-h) + var(--safe-bottom) + 80px);
   overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
 .page { animation: fade .18s ease both; }
@@ -113,7 +114,7 @@ svg { display: block; }
   border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
   display: flex; align-items: center; gap: 16px;
 }
-.ring-wrap { position: relative; width: 72px; height: 72px; flex: 0 0 72px; }
+.ring-wrap { position: relative; width: 82px; height: 82px; flex: 0 0 82px; }
 .ring-wrap svg { transform: rotate(-90deg); }
 .ring-track { fill: none; stroke: var(--surface-2); stroke-width: 8; }
 .ring-bar { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .4s; }
@@ -188,9 +189,9 @@ svg { display: block; }
 /* 每日完成图标 */
 .status-icon { width: 20px; height: 20px; }
 .status-icon svg { width: 20px; height: 20px; }
-.status-icon .si-empty { color: var(--text-3); opacity: .5; }
-.status-icon .si-partial { color: var(--warning); }
-.status-icon .si-done { color: var(--success); }
+.status-icon.si-empty { color: var(--text-3); opacity: .5; }
+.status-icon.si-partial { color: var(--warning); }
+.status-icon.si-done { color: var(--success); }
 
 /* 简洁条形图 */
 .chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -340,3 +341,25 @@ svg { display: block; }
   body { background: #EEF0F4; }
   .app-shell { box-shadow: 0 0 30px rgba(0,0,0,.06); }
 }
+
+/* Compact mobile layout and accessible control states. */
+[hidden] { display: none !important; }
+.topbar, .view-tabs { flex-shrink: 0; }
+.date-label { position: relative; cursor: pointer; }
+.date-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.date-label input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.task-progress { height: 4px; background: var(--surface-2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.task-progress span { display: block; height: 100%; background: var(--primary); }
+.progress-caption, .field-hint { font-size: 11px; color: var(--text-2); }
+.field { min-width: 0; }
+.field input[type=range] { padding: 5px 0; accent-color: var(--primary); }
+.field input[type=range]:disabled { opacity: .65; }
+.setting-row { gap: 8px; flex-wrap: wrap; }
+.toast { width: max-content; max-width: calc(100% - 32px); text-align: center; }
+.error-banner { padding: 12px; color: var(--danger); border: 1px solid var(--danger); border-radius: 10px; margin-bottom: 12px; }
+.task-check, .task-edit, .st-check, .st-del { position: relative; }
+.task-check::after, .task-edit::after, .st-check::after, .st-del::after { content: ''; position: absolute; inset: -8px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+html[data-theme=dark] { color-scheme: dark; }
+html[data-theme=light] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

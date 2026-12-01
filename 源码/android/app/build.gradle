@@ -10,14 +10,26 @@ android {
         applicationId 'com.tiandy.daiban'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1.0'
     }
 
+    // Package the canonical web source directly.
+    sourceSets { main { assets.srcDirs = ['../../webapp'] } }
+    signingConfigs {
+        localRelease {
+            if (System.getenv('DAIBAN_KEYSTORE')) {
+                storeFile file(System.getenv('DAIBAN_KEYSTORE'))
+                storePassword System.getenv('DAIBAN_STORE_PASSWORD')
+                keyAlias System.getenv('DAIBAN_KEY_ALIAS')
+                keyPassword System.getenv('DAIBAN_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            if (System.getenv('DAIBAN_KEYSTORE')) signingConfig signingConfigs.localRelease
         }
     }
 
