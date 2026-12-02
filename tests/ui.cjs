@@ -167,7 +167,7 @@ async function main(){
  });
  await check('任务内记随想自动关联，保存返回原任务且不丢失未保存的任务编辑',async p=>{
   await p.locator('.task-title').click();await p.locator('#fTitle').fill('还未保存的任务标题');await p.locator('#btnTaskIdea').click();assert.equal(await p.locator('#iTask').inputValue(),'a');await p.locator('#iContent').fill('任务衍生的思路');await p.locator('#saveIdea').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#fTitle').inputValue(),'还未保存的任务标题');assert.match(await p.locator('#linkedIdeas').innerText(),/任务衍生的思路/);
-  assert.equal((await ideas(p))[0].taskTitle,'处理网络故障');assert.equal((await tasks(p))[0].title,'处理网络故障');await p.locator('[data-linked-idea]').click();await p.locator('#viewIdeaTask').click();assert.equal(await p.locator('#fTitle').inputValue(),'还未保存的任务标题');await p.locator('#sheetClose').click();
+  assert.equal((await ideas(p))[0].taskTitle,'处理网络故障');assert.equal((await tasks(p))[0].title,'处理网络故障');await p.locator('[data-linked-idea]').click();await p.locator('#viewIdeaTask').click();assert.equal(await p.locator('#fTitle').inputValue(),'还未保存的任务标题');p.once('dialog',d=>d.accept());await p.locator('#sheetClose').click();assert.equal(await p.locator('#taskSheet').isHidden(),true);
   await openStats(p);assert.equal(await summary(p,'total'),'1');assert.equal(await summary(p,'done'),'0');
  },[sample()]);
  await check('删除任务保留随想和原任务名称，任务撤销后重新关联',async p=>{
@@ -311,8 +311,131 @@ async function main(){
  await check('随想撤销提示也在3秒到期，切回前台不会残留',async p=>{
   await p.locator('[data-nav=ideas]').click();await deleteBySwipe(p);assert.equal(await p.locator('#undoCountdown').innerText(),'3秒');await p.clock.fastForward(3000);assert.equal(await p.locator('#undoBar').isHidden(),true);await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await p.locator('#undoBar').isHidden(),true);assert.equal((await ideas(p)).length,0);
  },[],393,[ideaSample]);
+ /* ---------- v1.7.0：全面屏返回、未保存确认、手势区、主题桥接与流程简化 ---------- */
+ const back=p=>p.evaluate(()=>window.handleBack());
+ // 与 MainActivity.BACK_SCRIPT 一致：网页未提供 handleBack 或执行出错时返回 'exit'
+ const BACK_SCRIPT="(function(){try{return window.handleBack?window.handleBack():'exit';}catch(e){return 'exit';}})()";
+ async function edgeSwipe(p,x,dx=-150){
+  const card=p.locator('.task-card').first();await card.scrollIntoViewIfNeeded();const box=await card.boundingBox();const y=box.y+35;
+  const session=await p.context().newCDPSession(p);
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=8;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/8,y}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach();
+ }
+ await check('返回键只关闭最上层：选择器、随想、任务、搜索和左滑依次收起，未改动不询问',async p=>{
+  let dialogs=0;p.on('dialog',async d=>{dialogs++;await d.dismiss();});
+  await p.locator('.task-title').click();await p.locator('[data-choose=vendor]').click();
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('#choiceSheet').isHidden(),true);assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#taskSheet').getAttribute('inert'),null);
+  await p.locator('#btnTaskIdea').click();assert.equal(await p.locator('#ideaSheet').isVisible(),true);
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('#ideaSheet').isHidden(),true);assert.equal(await p.locator('#taskSheet').isVisible(),true);
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('#taskSheet').isHidden(),true);assert.equal(await p.locator('#sheetBackdrop').isHidden(),true);
+  await p.locator('#btnSearch').click();assert.equal(await p.locator('#searchSheet').isVisible(),true);assert.equal(await back(p),'handled');assert.equal(await p.locator('#searchSheet').isHidden(),true);assert.equal(await p.locator('#sheetBackdrop').isHidden(),true);
+  await swipe(p);await p.clock.fastForward(400);assert.equal(await p.locator('.swipe-revealed').count(),1);
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('.swipe-revealed').count(),0);assert.equal((await tasks(p)).length,1);assert.equal(dialogs,0);
+ },[sample()]);
+ await check('其它页返回先回任务首页，首页2秒内连按两次才退出，期间关过弹层重新计时',async p=>{
+  for(const nav of ['ideas','stats','settings']){await p.locator('[data-nav='+nav+']').click();assert.equal(await back(p),'handled');assert.equal(await p.locator('[data-nav=tasks]').getAttribute('class'),'nav-item active');assert.equal(await p.locator('.task-card').count(),1);}
+  await p.locator('[data-act=cross-day]').click();assert.equal(await p.locator('.cross-day-list').count(),1);assert.equal(await back(p),'handled');assert.equal(await p.locator('.cross-day-list').count(),0);assert.equal(await p.locator('#viewTabs').isVisible(),true);
+  assert.equal(await back(p),'handled');assert.match(await p.locator('#toast').innerText(),/再返回一次退出/);
+  await p.clock.fastForward(2100);assert.equal(await back(p),'handled','超过 2 秒重新计时');assert.equal(await back(p),'exit');
+  assert.equal(await back(p),'handled','退出判定后计时清零');
+  await p.locator('.task-title').click();assert.equal(await back(p),'handled');assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  assert.equal(await back(p),'handled','刚关闭弹层后的返回不能直接退出');assert.equal(await back(p),'exit');
+  assert.equal(await back(p),'handled');await p.locator('#fab').click();await p.clock.runFor(300);await p.locator('#sheetClose').click();assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  assert.equal(await back(p),'handled','第一次返回后点 × 关过弹层，再返回不能直接退出');assert.equal(await back(p),'exit');
+  // 边缘返回手势：系统先把按下交给页面，识别为返回后 pointercancel，不产生 click，不能打断连续两次返回
+  assert.equal(await back(p),'handled');await p.locator('main').dispatchEvent('pointerdown',{pointerId:21,button:0,clientX:2,clientY:400});await p.locator('main').dispatchEvent('pointercancel',{pointerId:21});
+  assert.equal(await back(p),'exit','连续两次边缘侧滑仍能退出');
+ },[sample()]);
+ await check('原生返回脚本：网页正常时交给handleBack，未加载或出错时返回exit',async p=>{
+  const java=await fs.readFile(path.join(__dirname,'../源码/android/app/src/main/java/com/tiandy/daiban/MainActivity.java'),'utf8').catch(()=>null);
+  if(java)assert.ok(java.includes('BACK_SCRIPT = "'+BACK_SCRIPT+'"'),'测试中的脚本需与 MainActivity.BACK_SCRIPT 一致');
+  assert.equal(await p.evaluate(BACK_SCRIPT),'handled');
+  await p.evaluate(()=>{window.handleBack=()=>{throw new Error('网页脚本异常');};});assert.equal(await p.evaluate(BACK_SCRIPT),'exit');
+  await p.evaluate(()=>{delete window.handleBack;});assert.equal(await p.evaluate(BACK_SCRIPT),'exit');
+ },[sample()]);
+ await check('未保存确认覆盖分类厂商负责人选择、优先级、记录日期和完成勾选，刚打开或带入默认值不误判',async p=>{
+  let messages=[],accept=false;p.on('dialog',async d=>{messages.push(d.message());if(accept)await d.accept();else await d.dismiss();});
+  const before=await tasks(p),openA=()=>p.locator('[data-open=a] .task-title').click();
+  await chooseCategory(p,'网络');await p.locator('#fab').click();assert.equal(await p.locator('#fCategory').inputValue(),'网络','新建任务带入首页筛选分类');await p.clock.runFor(300);
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  await p.locator('#fab').click();await p.clock.runFor(300);await p.mouse.click(200,30);assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  await chooseCategory(p,null);await openA();await p.clock.runFor(300);assert.equal(await back(p),'handled');assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  await openA();await p.locator('#fTitle').fill('临时改动');await p.locator('#fTitle').fill('处理网络故障');assert.equal(await back(p),'handled');assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  assert.deepEqual(messages,[],'未改动或改回原值时不询问');
+  const edits=[
+   ['分类',async()=>{await p.locator('[data-choose=category]').click();await(await choice(p,'门禁')).click();}],
+   ['厂商',async()=>{await p.locator('[data-choose=vendor]').click();await(await choice(p,'厂商乙')).click();}],
+   ['负责人',async()=>{await p.locator('[data-choose=assignee]').click();await(await choice(p,'李四')).click();}],
+   ['优先级',()=>p.locator('[data-priority=high]').click()],
+   ['记录日期',()=>p.locator('#fRecordDate').fill('2026-12-05')],
+   ['完成勾选',()=>p.locator('#fDone').check()],
+   ['期望完成日期',()=>p.locator('#fExpectedAt').fill('2026-12-20')],
+   ['描述',()=>p.locator('#fNote').fill('补充描述')]];
+  for(const [name,edit] of edits){
+   await openA();await edit();messages=[];
+   assert.equal(await back(p),'handled');assert.equal(messages.length,1,name+'改动后返回应先确认');assert.match(messages[0],/任务还未保存/);assert.equal(await p.locator('#taskSheet').isVisible(),true,name+'取消后保留草稿');
+   await p.mouse.click(200,30);assert.equal(messages.length,2,name+'点遮罩也先确认');assert.equal(await p.locator('#taskSheet').isVisible(),true);
+   await p.locator('#sheetClose').click();assert.equal(messages.length,3,name+'点右上角×也先确认');assert.equal(await p.locator('#taskSheet').isVisible(),true,name+'×取消后保留草稿');
+   accept=true;await p.locator('#sheetClose').click();accept=false;assert.equal(messages.length,4);assert.equal(await p.locator('#taskSheet').isHidden(),true,name+'×确定后关闭');
+  }
+  await openA();await p.locator('[data-priority=low]').click();accept=true;messages=[];assert.equal(await back(p),'handled');assert.equal(messages.length,1);assert.equal(await p.locator('#taskSheet').isHidden(),true);
+  assert.deepEqual(await tasks(p),before,'放弃后原任务不变');
+  accept=false;messages=[];await p.locator('[data-nav=ideas]').click();await p.locator('#fab').click();await p.clock.runFor(300);assert.equal(await back(p),'handled');assert.equal(await p.locator('#ideaSheet').isHidden(),true);assert.deepEqual(messages,[]);
+  await p.locator('#fab').click();await p.locator('#iContent').fill('新想法');assert.equal(await back(p),'handled');assert.match(messages[0],/随想还未保存/);assert.equal(await p.locator('#ideaSheet').isVisible(),true);
+  await p.mouse.click(200,30);assert.equal(messages.length,2);await p.locator('#ideaClose').click();assert.equal(messages.length,3,'随想点 × 也先确认');assert.equal(await p.locator('#ideaSheet').isVisible(),true);accept=true;await p.locator('#ideaClose').click();assert.equal(await p.locator('#ideaSheet').isHidden(),true);
+  accept=false;messages=[];await p.locator('#fab').click();await p.locator('#iTask').selectOption('b');assert.equal(await back(p),'handled');assert.equal(messages.length,1,'只改关联任务也算未保存');assert.equal((await ideas(p)).length,0);
+ },[sample(),sample({id:'b',title:'门禁联调',category:'门禁',vendor:'厂商乙',assignee:'李四'})]);
+ await check('从随想跳到另一项任务前，先确认未保存的随想与被替换的任务草稿',async p=>{
+  const answers=[],messages=[];p.on('dialog',async d=>{messages.push(d.message());if(answers.shift())await d.accept();else await d.dismiss();});
+  await p.locator('[data-open=a] .task-title').click();await p.locator('#fTitle').fill('未保存的标题');await p.locator('#btnTaskIdea').click();await p.locator('#iContent').fill('未保存的随想');await p.locator('#iTask').selectOption('b');
+  answers.push(false);await p.locator('#viewIdeaTask').click();assert.equal(messages.length,1);assert.match(messages[0],/随想还未保存/);assert.equal(await p.locator('#ideaSheet').isVisible(),true);
+  answers.push(true,false);await p.locator('#viewIdeaTask').click();assert.equal(messages.length,3);assert.match(messages[2],/任务还未保存/);assert.equal(await p.locator('#ideaSheet').isVisible(),true);assert.equal(await p.locator('#iContent').inputValue(),'未保存的随想');
+  answers.push(true,true);await p.locator('#viewIdeaTask').click();assert.equal(await p.locator('#ideaSheet').isHidden(),true);assert.equal(await p.locator('#fTitle').inputValue(),'门禁联调');
+  assert.equal((await tasks(p)).find(t=>t.id==='a').title,'处理网络故障');assert.equal((await ideas(p)).length,0);
+ },[sample(),sample({id:'b',title:'门禁联调',category:'门禁'})]);
+ await check('Escape与返回一致：只关最上层，未保存先确认',async p=>{
+  const messages=[];p.on('dialog',async d=>{messages.push(d.message());await d.dismiss();});
+  await p.locator('.task-title').click();await p.locator('#fTitle').fill('改过的标题');await p.locator('#btnTaskIdea').click();await p.clock.runFor(300);await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#ideaSheet').isHidden(),true);assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.deepEqual(messages,[]);
+  await p.keyboard.press('Escape');assert.equal(messages.length,1);assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#fTitle').inputValue(),'改过的标题');
+ },[sample()]);
+ await check('左滑起手按系统手势区避让：默认32，安卓传入宽度后取max(32,宽度+8)',async p=>{
+  const w=await p.evaluate(()=>innerWidth);
+  const revealed=async(x,dx=-150)=>{await edgeSwipe(p,x,dx);await p.clock.fastForward(400);if(await p.locator('#taskSheet').isVisible())await p.locator('#sheetClose').click();return p.locator('.swipe-revealed').count();};
+  const reset=async()=>{if(await p.locator('.swipe-revealed').count())assert.equal(await back(p),'handled');};
+  assert.equal(await revealed(w-36),1,'默认右侧 32 以外可起手');await reset();assert.equal(await revealed(w-28),0,'默认右侧 32 以内不起手');
+  assert.deepEqual(await p.evaluate(()=>window.setGestureInsets(24,40)),[32,48]);
+  assert.equal(await revealed(w-44),0,'右侧手势区 40+8 以内不起手');assert.equal(await revealed(w-52),1,'手势区以外正常左滑');
+  assert.deepEqual(await p.evaluate(()=>window.setGestureInsets(40,40)),[48,48]);
+  assert.equal(await revealed(45,100),1,'左侧手势区 40+8 以内起手不会收回');assert.equal(await revealed(60,100),0,'左侧手势区以外可右滑收回');
+  assert.deepEqual(await p.evaluate(()=>window.setGestureInsets('无效',-5)),[32,32]);assert.equal(await revealed(w-36),1,'无效数值回到默认 32');await reset();
+  assert.deepEqual(await p.evaluate(()=>window.setGestureInsets(0,0)),[32,32]);assert.equal((await tasks(p)).length,1);
+ },[sample()]);
+ await check('跟随系统改用安卓壳的系统深色状态并告知原生，主题确定前页面不绘制',async p=>{
+  await p.addInitScript(()=>{window.__calls=[];window.__sysDark=true;window.AndroidBackup={isSystemDark:()=>window.__sysDark,setDarkMode:(dark,follow)=>window.__calls.push([dark,follow])};});
+  await p.reload();assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');assert.deepEqual(await p.evaluate(()=>window.__calls),[[true,true]]);
+  await p.evaluate(()=>{window.__sysDark=false;window.systemThemeChanged();});assert.equal(await p.locator('html').getAttribute('data-theme'),'light');assert.deepEqual((await p.evaluate(()=>window.__calls)).at(-1),[false,true]);
+  await p.locator('[data-nav=settings]').click();await p.locator('[data-val=dark]').click();assert.deepEqual((await p.evaluate(()=>window.__calls)).at(-1),[true,false]);
+  await p.evaluate(()=>{window.__sysDark=false;window.systemThemeChanged();});assert.equal(await p.locator('html').getAttribute('data-theme'),'dark','固定深色不随系统变化');
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.body).visibility),'visible');
+  assert.equal(await p.evaluate(()=>{const html=document.documentElement;html.removeAttribute('data-theme');const r=getComputedStyle(document.body).visibility+'|'+getComputedStyle(html).backgroundColor;html.setAttribute('data-theme','dark');return r;}),'hidden|rgba(0, 0, 0, 0)');
+ });
+ await check('选择器搜索不到时一步使用新名称，已有同名或首页筛选、管理时不出现',async p=>{
+  await p.locator('.task-title').click();
+  for(const [field,key,name,expected,label] of [['fVendor','vendor','新厂商丙','新厂商丙','厂商'],['fAssignee','assignee','王五','王五','负责人'],['fCategory','category','长'.repeat(35),'长'.repeat(30),'分类']]){
+   await p.locator('[data-choose='+key+']').click();assert.match(await p.locator('#choiceHint').innerText(),/使用新/);await p.locator('#choiceSearch').fill(name);
+   const add=p.locator('[data-choice-new]');assert.equal(await add.count(),1);assert.match(await add.innerText(),new RegExp('使用新'+label));
+   await add.click();assert.equal(await p.locator('#choiceSheet').isHidden(),true);assert.equal(await p.locator('#'+field).inputValue(),expected);assert.equal(await p.locator('#taskSheet').isVisible(),true);
+  }
+  await p.locator('[data-choose=vendor]').click();await p.locator('#choiceSearch').fill('厂商甲');assert.equal(await p.locator('[data-choice-new]').count(),0,'已有同名不重复提供');
+  await p.locator('#choiceSearch').fill('厂商');assert.equal(await p.locator('[data-choice-new]').count(),1);assert.equal(await p.locator('[data-choice-value="厂商甲"]').count(),1);await p.locator('#choiceClose').click();
+  await save(p);const t=(await tasks(p))[0];assert.equal(t.vendor,'新厂商丙');assert.equal(t.assignee,'王五');assert.equal(t.category,'长'.repeat(30));
+  await p.locator('#categoryFilter').click();await p.locator('#choiceSearch').fill('不存在的分类');assert.equal(await p.locator('[data-choice-new]').count(),0);await p.locator('#choiceClose').click();
+  await p.locator('[data-act=manage-categories]').click();await p.locator('#choiceSearch').fill('不存在的分类');assert.equal(await p.locator('[data-choice-new]').count(),0);
+ },[sample()]);
  await check('新版手机截图',async p=>{
-  const dir=path.join(__dirname,'../预览/v1.6.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
+  const dir=path.join(__dirname,'../预览/v1.7.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
   await shot('今日分类');await p.locator('#categoryFilter').click();await shot('分类选择');await p.locator('#choiceClose').click();await p.locator('[data-act=manage-categories]').click();await shot('分类管理');await p.locator('#choiceClose').click();await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('[data-choose=vendor]').click();await shot('厂商选择');await p.locator('#choiceClose').click();await p.locator('#sheetClose').click();
   await p.locator('[data-nav=stats]').click();await shot('统计总览');await p.locator('#statsAdvanced > summary').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');

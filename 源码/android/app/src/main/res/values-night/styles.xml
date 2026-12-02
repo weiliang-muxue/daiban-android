@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统深色模式下的默认主题（夜间限定符优先于 API 级别，所有版本都生效）：
+         App 未运行时系统切到深色，冷启动的预览窗口 / 启动画面直接是深色，不再先白后黑。
+         颜色与网页深色主题、AppThemeDark 一致。 -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#1D202A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/window_bg_dark</item>
+        <item name="android:navigationBarColor">#1D202A</item>
+    </style>
+</resources>

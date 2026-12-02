@@ -1,8 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 基础主题（Android 7.0–8.0，API 24–26）：状态栏与网页顶栏同为白色，深色图标（API 23 起支持）。
+         浅色导航栏按键的主题属性从 API 27 起才有，这里导航栏用黑色，保证白色按键可见；
+         API 26 由代码在启动时切换为白色导航栏 + 深色按键，API 27+ 见 values-v27。 -->
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#5B6CFF</item>
-        <item name="android:windowBackground">#F6F7FB</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/window_bg_light</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
+    <!-- 深色启动画面：Android 13+ 由代码 setSplashScreenTheme 在深色用户下次冷启动时选用，颜色与网页深色主题一致 -->
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#1D202A</item>
+        <item name="android:windowBackground">@color/window_bg_dark</item>
+        <item name="android:navigationBarColor">#1D202A</item>
+    </style>
+    <!-- 固定浅色启动画面：用户手动选“浅色”而系统是深色时，Android 13+ 由代码 setSplashScreenTheme 选用 -->
+    <style name="AppThemeLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/window_bg_light</item>
+        <item name="android:navigationBarColor">#000000</item>
     </style>
 </resources>
