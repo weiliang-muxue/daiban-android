@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override public void onBackPressed() {
-        webView.evaluateJavascript("(function(){for(var id of ['ideaSheet','taskSheet','searchSheet']){var s=document.getElementById(id);if(s&&!s.hidden){document.getElementById(id==='ideaSheet'?'ideaClose':id==='taskSheet'?'sheetClose':'searchClose').click();return true;}}return false;})()",
+        webView.evaluateJavascript("(function(){for(var id of ['choiceSheet','ideaSheet','taskSheet','searchSheet']){var s=document.getElementById(id);if(s&&!s.hidden){document.getElementById(id==='choiceSheet'?'choiceClose':id==='ideaSheet'?'ideaClose':id==='taskSheet'?'sheetClose':'searchClose').click();return true;}}return false;})()",
             value -> { if (!"true".equals(value)) finish(); });
     }
     @Override protected void onDestroy() {

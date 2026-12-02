@@ -461,3 +461,27 @@ html[data-theme=light] { color-scheme: light; }
 .cross-day-heading { display: flex; justify-content: space-between; align-items: baseline; }
 .list-export { display: block; width: 100%; padding: 14px; margin: 16px 0 68px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--primary); font-size: 14px; }
 .idea-related-button { display: block; text-align: left; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; font-size: 13px; }
+
+/* Compact, separately labelled category/status filters and searchable single choice. */
+.category-toolbar { display:flex; align-items:center; gap:8px; margin:14px 0 6px; }
+.filter-label { flex:0 0 auto; font-size:12px; color:var(--text-2); }
+.category-select { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:1; min-width:0; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); text-align:left; font-size:14px; }
+.category-select span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.category-toolbar .text-btn { flex:0 0 auto; min-height:44px; }
+.filter-row { align-items:center; flex-wrap:wrap; }
+.choice-backdrop { z-index:70; }
+.choice-sheet { z-index:71; height:min(620px,88dvh,var(--sheet-visible-height,88dvh)); }
+.choice-search { flex-shrink:0; }
+.choice-search input { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
+.choice-sheet .field-hint { flex-shrink:0; margin:8px 0; }
+.choice-body { flex:1; }
+.choice-option { width:100%; min-height:48px; padding:12px; display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--line); background:var(--surface); text-align:left; font-size:14px; overflow-wrap:anywhere; }
+.choice-option[aria-pressed=true] { color:var(--primary); background:var(--primary-soft); }
+.category-manage-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+.category-manage-row > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.category-manage-row strong { font-size:14px; font-weight:500; }
+.category-manage-row small { display:block; margin-top:4px; color:var(--text-2); }
+.category-remove { min-width:60px; min-height:44px; border-radius:8px; color:var(--danger); background:var(--surface-2); }
+.choice-count { display:block; padding-top:8px; color:var(--text-2); }
+.field-suggestions button { min-height:44px; max-width:100%; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }

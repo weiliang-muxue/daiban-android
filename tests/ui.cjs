@@ -14,7 +14,7 @@ const server=http.createServer(async(req,res)=>{
  try{res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'text/plain'}).end(await fs.readFile(file));}catch{res.writeHead(404).end();}
 });
 async function main(){
- await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ await new Promise(r=>server.listen(Number(process.env.UI_PORT)||0,'127.0.0.1',r));
  const browser=await chromium.launch(process.env.PW_CHROMIUM_PATH?{executablePath:process.env.PW_CHROMIUM_PATH}:{channel:process.env.PW_CHANNEL||'chrome'});
  const base=`http://127.0.0.1:${server.address().port}`;
  async function check(name,fn,seed=[],width=393,ideaSeed=[]){
@@ -28,6 +28,9 @@ async function main(){
   finally{await ctx.close();}
  }
  const tasks=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('daily_tasks_v1')));
+ const settings=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('daily_settings_v1')||'{}'));
+ const choice=async(p,name)=>p.locator('[data-choice-value="'+await p.evaluate(n=>CSS.escape(n),name)+'"]');
+ async function chooseCategory(p,name){await p.locator('#categoryFilter').click();if(name===null)await p.locator('[data-choice-all]').click();else await(await choice(p,name)).click();}
  const save=async p=>{await p.locator('#btnSave').click();await p.locator('#taskSheet').waitFor({state:'hidden'});};
  const openStats=async p=>{await p.locator('[data-nav=stats]').click();await p.locator('#statsAdvanced > summary').click();};
  const summary=(p,k)=>p.locator(`[data-summary=${k}] .num`).innerText();
@@ -51,7 +54,7 @@ async function main(){
   p.once('dialog',d=>d.accept('监控系统'));await p.locator('[data-act=new-category]').click();await p.locator('#fab').click();assert.equal(await p.locator('#fCategory').inputValue(),'监控系统');
   await p.locator('#fTitle').fill('摄像头离线');await p.locator('#fNote').fill('检查供电、网络连接和设备状态');await p.locator('#fVendor').fill('厂商甲');await p.locator('#fAssignee').fill('张三');await p.locator('#fExpectedAt').fill('2026-12-03');await save(p);
   const t=(await tasks(p))[0];assert.equal(t.proposedAt,'2026-12-02T10:00');assert.equal(t.vendor,'厂商甲');assert.equal(t.assignee,'张三');assert.equal(t.expectedAt,'2026-12-03');
-  await p.reload();assert.match(await p.locator('.task-card').innerText(),/厂商甲/);assert.equal(await p.locator('[data-category="监控系统"]').count(),1);
+  await p.reload();assert.match(await p.locator('.task-card').innerText(),/厂商甲/);await p.locator('#categoryFilter').click();assert.equal(await(await choice(p,'监控系统')).count(),1);await p.locator('#choiceClose').click();
   await p.locator('.task-title').click();assert.equal(await p.locator('#fNote').inputValue(),t.note);await p.locator('#fTitle').fill('摄像头离线排查');await save(p);assert.equal((await tasks(p))[0].proposedAt,t.proposedAt);
  });
  await check('点击整卡直接查看编辑，手动勾选一步完成且不打开编辑',async p=>{
@@ -75,7 +78,7 @@ async function main(){
   let count=0;p.on('dialog',async d=>{count++;await d.dismiss();});await p.locator('.task-title').click();await p.locator('#btnDelete').click();assert.equal((await tasks(p)).length,0);assert.equal(count,0);await p.locator('#undoDelete').click();assert.equal((await tasks(p)).length,1);
  },[sample()]);
  await check('分类筛选、优先级排序和已完成筛选',async p=>{
-  await p.locator('[data-category="网络"]').click();assert.equal(await p.locator('.task-card').count(),2);assert.equal(await p.locator('.task-title').first().innerText(),'高优先');
+  await chooseCategory(p,'网络');assert.equal(await p.locator('.task-card').count(),2);assert.equal(await p.locator('.task-title').first().innerText(),'高优先');
   await p.locator('[data-filter=done]').click();assert.equal(await p.locator('.task-card').count(),1);
  },[sample({title:'高优先',priority:'high'}),sample({id:'b',title:'已完成',done:true}),sample({id:'c',category:'门禁'})]);
  await check('跨天默认汇总全部日期，日期范围含起止日且支持无截止时间',async p=>{
@@ -193,25 +196,28 @@ async function main(){
   await p.locator('[data-range=month]').click();assert.equal(await summary(p,'total'),'3');await p.locator('#statsAdvanced > summary').click();await p.locator('#stats-vendor').selectOption('v:厂商甲');assert.equal(await p.locator('#statsAdvanced').getAttribute('open'),'');assert.equal(await summary(p,'total'),'1');
  },cohort);
  await check('当前列表导出精确应用记录日期、分类和完成筛选',async p=>{
-  await p.locator('[data-category="网络"]').click();await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.task-card').count(),1);
+  await chooseCategory(p,'网络');await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.task-card').count(),1);
   const pending=p.waitForEvent('download');await p.locator('[data-act=export-current]').click();const d=await pending;assert.match(d.suggestedFilename(),/^当前列表任务表格/);const xml=readWorkbook(await fs.readFile(await d.path()))['xl/worksheets/sheet1.xml'];assert.match(xml,/共 1 条/);assert.match(xml,/当前待办/);assert.doesNotMatch(xml,/昨天任务|已经完成|其他模块/);
  },[sample({title:'当前待办'}),sample({id:'b',title:'已经完成',done:true}),sample({id:'c',title:'昨天任务',date:'2026-12-01'}),sample({id:'d',title:'其他模块',category:'门禁'})]);
  await check('卡片精简描述并提供44像素勾选区，随想关联标签直接打开任务',async p=>{
   assert.equal(await p.locator('.task-note,.task-timing').count(),0);const box=await p.locator('.task-check').boundingBox();assert.ok(box.width>=44&&box.height>=44);await p.locator('.task-title').click();assert.equal(await p.locator('#fNote').inputValue(),'详细内容在详情中');await p.locator('#sheetClose').click();
   await p.locator('[data-nav=ideas]').click();await p.locator('[data-idea-task=a]').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#ideaSheet').isHidden(),true);
  },[sample({note:'详细内容在详情中'})],393,[ideaSample]);
- await check('撤销提示显示倒计时，8秒后自动消失',async p=>{
-  await deleteBySwipe(p);await p.clock.fastForward(4000);assert.equal(await p.locator('#undoBar').isVisible(),true);await p.locator('#undoDelete').click();assert.equal((await tasks(p)).length,1);await deleteBySwipe(p);await p.clock.fastForward(9000);assert.equal(await p.locator('#undoBar').isHidden(),true);
+ await check('撤销提示3秒内可恢复，满3秒自动消失',async p=>{
+  await deleteBySwipe(p);assert.equal(await p.locator('#undoCountdown').innerText(),'3秒');await p.clock.fastForward(2000);assert.equal(await p.locator('#undoBar').isVisible(),true);assert.equal(await p.locator('#undoCountdown').innerText(),'1秒');await p.locator('#undoDelete').click();assert.equal((await tasks(p)).length,1);await deleteBySwipe(p);await p.clock.fastForward(3000);assert.equal(await p.locator('#undoBar').isHidden(),true);assert.equal((await tasks(p)).length,0);
  },[sample()]);
- await check('分类只列全部和已有分类，空分类任务仍在全部中',async p=>{
-  assert.equal(await p.locator('[data-category-all]').innerText(),'全部');assert.equal(await p.locator('[data-category=""]').count(),0);assert.doesNotMatch(await p.locator('#main').innerText(),/未分类|全部分类/);
-  assert.equal(await p.locator('.task-card').count(),2);await p.locator('[data-category="网络"]').click();assert.equal(await p.locator('.task-card').count(),1);await p.locator('[data-category-all]').click();assert.equal(await p.locator('.task-card').count(),2);
+ await check('分类与状态明确区分，空分类任务仍在全部中',async p=>{
+  assert.equal(await p.locator('#categoryFilter > span').first().innerText(),'全部');assert.equal(await p.locator('[data-filter=all]').innerText(),'不限');assert.doesNotMatch(await p.locator('#main').innerText(),/未分类|全部分类|分类\s*\/\s*模块/);
+  assert.equal(await p.locator('.task-card').count(),2);await chooseCategory(p,'网络');assert.equal(await p.locator('.task-card').count(),1);await chooseCategory(p,null);assert.equal(await p.locator('.task-card').count(),2);
+  await p.locator('#categoryFilter').click();assert.equal(await p.locator('[data-choice-value=""]').count(),0);await p.locator('#choiceClose').click();
  },[sample(),sample({id:'blank',category:''})]);
- await check('已有分类厂商负责人用表单内标签选择，没有原生悬浮建议框',async p=>{
+ await check('已有分类厂商负责人通过搜索选择，不出现平铺标签或原生悬浮框',async p=>{
   await p.locator('.task-title').click();assert.equal(await p.locator('datalist,input[list]').count(),0);
-  await p.locator('#fVendor').fill('');await p.locator('#vendorOptions button').click();assert.equal(await p.locator('#fVendor').inputValue(),'厂商甲');
-  await p.locator('#fAssignee').fill('');await p.locator('#assigneeOptions button').click();assert.equal(await p.locator('#fAssignee').inputValue(),'张三');await save(p);
-  assert.equal((await tasks(p))[0].vendor,'厂商甲');
+  for(const [field,key,name] of [['fCategory','category','网络'],['fVendor','vendor','厂商甲'],['fAssignee','assignee','张三']]){
+   await p.locator('#'+field).fill('');assert.equal(await p.locator('#'+key+'Options button').count(),1);await p.locator('[data-choose='+key+']').click();assert.equal(await p.locator('#choiceSheet').getAttribute('data-mode'),key);
+   await p.locator('#choiceSearch').fill(name);await(await choice(p,name)).click();assert.equal(await p.locator('#'+field).inputValue(),name);assert.equal(await p.locator('#taskSheet').isVisible(),true);
+  }
+  await save(p);assert.equal((await tasks(p))[0].vendor,'厂商甲');
  },[sample()]);
  await check('键盘缩小视口后当前输入框和保存栏可见，长内容不撑破表单',async p=>{
   await p.locator('.task-title').click();
@@ -253,9 +259,61 @@ async function main(){
    });assert.deepEqual(result,{overlaps:[],stacked:true,overflow:false});
   }
  },[sample()],393,[ideaSample]);
+ await check('大量分类仅显示单个入口，列表分页且搜索覆盖未加载分类',async p=>{
+  assert.equal(await p.locator('#categoryFilter').count(),1);assert.equal(await p.locator('[data-category]').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.locator('#categoryFilter').click();assert.equal(await p.locator('[data-choice-value]').count(),50);assert.equal(await p.locator('#choiceMore').isVisible(),true);
+  await p.locator('#choiceMore').click();assert.equal(await p.locator('[data-choice-value]').count(),100);await p.locator('#choiceSearch').fill('分类120');assert.equal(await p.locator('[data-choice-value]').count(),1);
+  await(await choice(p,'分类120')).click();assert.equal(await p.locator('.task-card').count(),1);assert.equal(await p.locator('#categoryFilter > span').first().innerText(),'分类120');
+  await p.locator('#categoryFilter').click();await p.locator('#choiceSearch').fill('找不到的分类');assert.equal(await p.locator('[data-choice-value]').count(),0);await p.locator('#choiceClose').click();assert.equal(await p.locator('#categoryFilter > span').first().innerText(),'分类120');
+ },Array.from({length:120},(_,i)=>sample({id:'many'+i,category:'分类'+String(i+1).padStart(3,'0')})),320);
+ await check('大量厂商与负责人搜索选择，分类始终单值且关闭选择不丢任务草稿',async p=>{
+  await p.locator('.task-title').first().click();await p.locator('#fTitle').fill('未保存草稿');
+  for(const [field,key,query] of [['fCategory','category','分类120'],['fVendor','vendor','厂商120'],['fAssignee','assignee','负责人120']]){
+   assert.equal(await p.locator('#'+key+'Options button').count(),1);await p.locator('[data-choose='+key+']').click();assert.ok(await p.locator('[data-choice-value]').count()<=51);await p.locator('#choiceSearch').fill(query);
+   await(await choice(p,query)).click();assert.equal(await p.locator('#'+field).inputValue(),query);assert.equal(await p.locator('#fTitle').inputValue(),'未保存草稿');
+  }
+  await p.locator('[data-choose=category]').click();await p.locator('#choiceSearch').fill('分类001');await(await choice(p,'分类001')).click();assert.equal(await p.locator('#fCategory').inputValue(),'分类001');
+  await p.locator('[data-choose=vendor]').click();await p.locator('#choiceClose').click();assert.equal(await p.locator('#fVendor').inputValue(),'厂商120');
+  await save(p);const t=(await tasks(p)).find(t=>t.title==='未保存草稿');assert.equal(t.category,'分类001');assert.equal(typeof t.category,'string');assert.equal(t.vendor,'厂商120');assert.equal(t.assignee,'负责人120');
+ },Array.from({length:120},(_,i)=>sample({id:'fields'+i,category:'分类'+String(i+1).padStart(3,'0'),vendor:'厂商'+String(i+1).padStart(3,'0'),assignee:'负责人'+String(i+1).padStart(3,'0')})),320);
+ await check('分类可删除且取消不变，跨日期任务保留并清空分类及筛选',async p=>{
+  await chooseCategory(p,'网络');await openStats(p);await p.locator('#stats-category').selectOption('v:网络');assert.equal(await summary(p,'total'),'2');await p.locator('[data-nav=tasks]').click();
+  await p.locator('[data-act=manage-categories]').click();let confirmation='';p.once('dialog',async d=>{confirmation=d.message();await d.dismiss();});await p.locator('[data-delete-category="网络"]').click();assert.match(confirmation,/保留/);assert.equal((await tasks(p)).filter(t=>t.category==='网络').length,2);
+  p.once('dialog',d=>d.accept());await p.locator('[data-delete-category="网络"]').click();assert.equal(await p.locator('[data-delete-category="网络"]').count(),0);await p.locator('#choiceClose').click();
+  const t=await tasks(p);assert.equal(t.length,3);assert.equal(t.find(x=>x.id==='a').category,'');assert.equal(t.find(x=>x.id==='old').category,'');assert.equal(t.find(x=>x.id==='other').category,'门禁');assert.equal(t.find(x=>x.id==='old').done,true);assert.equal(await p.locator('#categoryFilter > span').first().innerText(),'全部');
+  await openStats(p);assert.equal(await p.locator('#stats-category').inputValue(),'');assert.equal(await summary(p,'total'),'3');await p.reload();await p.locator('#categoryFilter').click();assert.equal(await(await choice(p,'网络')).count(),0);await p.locator('#choiceClose').click();assert.equal((await tasks(p)).length,3);
+ },[sample(),sample({id:'old',date:'2026-11-20',done:true}),sample({id:'other',category:'门禁'})]);
+ await check('删除无任务分类持久保存，特殊字符名称安全显示并可重新新增',async p=>{
+  const name='研发 "A" <测试>&';p.once('dialog',d=>d.accept(name));await p.locator('[data-act=new-category]').click();assert.equal((await settings(p)).categories.includes(name),true);
+  await p.locator('[data-act=manage-categories]').click();await p.locator('#choiceSearch').fill(name);assert.equal(await p.locator('#choiceList img,#choiceList script').count(),0);const button=p.locator('[data-delete-category="'+await p.evaluate(n=>CSS.escape(n),name)+'"]');
+  p.once('dialog',d=>d.accept());await button.click();await p.locator('#choiceClose').click();await p.reload();assert.equal((await settings(p)).categories.includes(name),false);assert.equal((await tasks(p)).length,0);
+  p.once('dialog',d=>d.accept(name));await p.locator('[data-act=new-category]').click();assert.equal((await settings(p)).categories.filter(x=>x===name).length,1);await p.locator('#fab').click();assert.equal(await p.locator('#fCategory').inputValue(),name);
+ });
+ await check('分类删除中设置保存失败回滚任务，分类和原数据保持可用',async p=>{
+  p.once('dialog',d=>d.accept('其他'));await p.locator('[data-act=new-category]').click();const beforeTasks=await tasks(p),beforeSettings=await settings(p);
+  await p.locator('[data-act=manage-categories]').click();await p.evaluate(()=>{const original=Storage.prototype.setItem;let failed=false;Storage.prototype.setItem=function(k,v){if(k==='daily_settings_v1'&&!failed){failed=true;throw new DOMException('full','QuotaExceededError');}return original.call(this,k,v);};});
+  let confirmed=false,failure='';p.on('dialog',async d=>{if(d.type()==='confirm')confirmed=true;else failure=d.message();await d.accept();});await p.locator('[data-delete-category="网络"]').click();
+  assert.equal(confirmed,true);assert.match(failure,/失败|未完成|存储/);assert.deepEqual(await tasks(p),beforeTasks);assert.deepEqual(await settings(p),beforeSettings);assert.equal(await p.locator('[data-delete-category="网络"]').count(),1);
+  await p.reload();assert.equal((await tasks(p))[0].category,'网络');
+ },[sample()]);
+ await check('分类删除不会通过旧撤销记录复活，单值分类可主动清空',async p=>{
+  await deleteBySwipe(p);assert.equal((await tasks(p)).length,1);await p.clock.fastForward(400);await p.locator('[data-act=manage-categories]').click();p.once('dialog',d=>d.accept());await p.locator('[data-delete-category="网络"]').click();await p.locator('#choiceClose').click();assert.equal(await p.locator('#undoBar').isHidden(),true);assert.equal((await tasks(p))[0].category,'');
+  await p.locator('.task-title').click();await p.locator('#fCategory').fill('新分类');await save(p);await p.locator('.task-title').click();await p.locator('[data-choose=category]').click();await(await choice(p,'')).click();assert.equal(await p.locator('#fCategory').inputValue(),'');await save(p);assert.equal((await tasks(p))[0].category,'');
+ },[sample(),sample({id:'b',title:'保留任务'})]);
+ await check('选择器限制Tab焦点且支持Escape和遮罩关闭，小键盘视口保留草稿',async p=>{
+  await p.locator('.task-title').click();await p.locator('#fTitle').fill('保留草稿');await p.locator('[data-choose=category]').click();
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'choiceClose');assert.equal(await p.locator('#appShell').getAttribute('inert'),'');assert.equal(await p.locator('#taskSheet').getAttribute('inert'),'');
+  await p.keyboard.press('Shift+Tab');assert.equal(await p.evaluate(()=>document.activeElement.dataset.choiceValue),'网络');await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.id),'choiceClose');await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.id),'choiceSearch');
+  await p.locator('#choiceSearch').fill('网络');await p.keyboard.press('Escape');assert.equal(await p.locator('#choiceSheet').isHidden(),true);assert.equal(await p.locator('#taskSheet').isVisible(),true);assert.equal(await p.locator('#fTitle').inputValue(),'保留草稿');assert.equal(await p.locator('#appShell').getAttribute('inert'),null);assert.equal(await p.locator('#taskSheet').getAttribute('inert'),null);
+  await p.locator('[data-choose=vendor]').click();await p.setViewportSize({width:320,height:340});await p.clock.runFor(250);const close=await p.locator('#choiceClose').boundingBox(),search=await p.locator('#choiceSearch').boundingBox();assert.ok(close.y>=0&&close.y+close.height<=340);assert.ok(search.y>=0&&search.y+search.height<=340);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.locator('#choiceClose').click();assert.equal(await p.locator('#fTitle').inputValue(),'保留草稿');await p.setViewportSize({width:320,height:852});await p.clock.runFor(250);await p.locator('[data-choose=vendor]').click();const sheet=await p.locator('#choiceSheet').boundingBox();assert.ok(sheet.y>1);await p.mouse.click(10,Math.max(1,sheet.y/2));assert.equal(await p.locator('#choiceSheet').isHidden(),true);assert.equal(await p.locator('#taskSheet').isVisible(),true);
+ },[sample()],320);
+ await check('随想撤销提示也在3秒到期，切回前台不会残留',async p=>{
+  await p.locator('[data-nav=ideas]').click();await deleteBySwipe(p);assert.equal(await p.locator('#undoCountdown').innerText(),'3秒');await p.clock.fastForward(3000);assert.equal(await p.locator('#undoBar').isHidden(),true);await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await p.locator('#undoBar').isHidden(),true);assert.equal((await ideas(p)).length,0);
+ },[],393,[ideaSample]);
  await check('新版手机截图',async p=>{
-  const dir=path.join(__dirname,'../预览/v1.5.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
-  await shot('今日分类');await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('#sheetClose').click();
+  const dir=path.join(__dirname,'../预览/v1.6.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
+  await shot('今日分类');await p.locator('#categoryFilter').click();await shot('分类选择');await p.locator('#choiceClose').click();await p.locator('[data-act=manage-categories]').click();await shot('分类管理');await p.locator('#choiceClose').click();await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('[data-choose=vendor]').click();await shot('厂商选择');await p.locator('#choiceClose').click();await p.locator('#sheetClose').click();
   await p.locator('[data-nav=stats]').click();await shot('统计总览');await p.locator('#statsAdvanced > summary').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');
   await p.locator('[data-nav=settings]').click();await p.locator('[data-val=light]').click();await p.locator('[data-nav=ideas]').click();await shot('随想');await p.locator('.idea-content').first().click();await shot('随想编辑');
