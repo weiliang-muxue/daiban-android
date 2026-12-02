@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 窗口 / 启动画面底色必须是资源引用：Android 12+ 启动画面只认 windowSplashScreenBackground 或资源 ID 形式的 windowBackground，
+         直接写 #RRGGBB 时系统找不到背景，改用随系统深浅色变化的默认底色，setSplashScreenTheme 的手动深浅色就失效。
+         这里不提供 values-night 版本，颜色固定，由所选主题决定深浅。 -->
+    <color name="window_bg_light">#F9FAFC</color>
+    <color name="window_bg_dark">#14161D</color>
+</resources>

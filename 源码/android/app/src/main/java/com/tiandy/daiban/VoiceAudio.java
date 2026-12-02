@@ -21,10 +21,26 @@ final class VoiceAudio {
         }
         return samples;
     }
+    /** 二阶 Butterworth 低通（RBJ 双二阶）。 */
+    static final class Biquad {
+        final double b0, b1, b2, a1, a2; double x1, x2, y1, y2;
+        Biquad(double rate, double cutoff, double q) {
+            double w = 2 * Math.PI * cutoff / rate, alpha = Math.sin(w) / (2 * q), cos = Math.cos(w), a0 = 1 + alpha;
+            b0 = (1 - cos) / 2 / a0; b1 = (1 - cos) / a0; b2 = b0; a1 = -2 * cos / a0; a2 = (1 - alpha) / a0;
+        }
+        float apply(float x) { double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return (float) y; }
+    }
     static final class Resampler {
         final OutputStream out; final double step; long inputIndex; double next; float previous; int written;
-        Resampler(OutputStream out, int rate) { this.out = out; step = rate / 16000.0; }
+        // 44.1 / 48 kHz 等高采样率先做 4 阶低通（截止 7 kHz）再降到 16 kHz，避免高频折叠成噪声影响识别。
+        final Biquad lp1, lp2;
+        Resampler(OutputStream out, int rate) {
+            this.out = out; step = rate / 16000.0;
+            boolean filter = rate > 17000;
+            lp1 = filter ? new Biquad(rate, 7000, 0.5412) : null; lp2 = filter ? new Biquad(rate, 7000, 1.3066) : null;
+        }
         void accept(float value) throws IOException {
+            if (lp1 != null) value = lp2.apply(lp1.apply(value));
             if (inputIndex == 0) previous = value;
             while (next <= inputIndex) {
                 double fraction = inputIndex == 0 ? 1 : next - (inputIndex - 1);

@@ -11,10 +11,21 @@ import java.util.concurrent.CancellationException;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** CPU-only, asset-only speech pipeline. Nothing in this class performs I/O to a network. */
+/**
+ * CPU-only, asset-only speech pipeline. Nothing in this class performs I/O to a network.
+ *
+ * v1.7.0 离线多人转写（依据 tools/voice-eval 的实测；真实会议样本为 AliMeeting 远场 4 人片段）：
+ * 1. 选了人数：沿用原生按人数聚类（实测最准，真实会议 DER 19.3%）。
+ * 2. 自动判断：聚类阈值 0.5 → 0.65，并把总时长不足 5 秒的“小簇”并入声纹最相近的发言人。
+ *    真实会议 DER 36.7% → 23.2%，人数误差 6.1 → 0.9 人；干净合成语音 DER 9.8% → 12.3%（略降，可接受）。
+ * 3. 识别仍按发言轮次切段（v1.6.0 做法）。v1.6.1 草稿的“合并窗口 + 逐字归属”在评测中 CER / cpCER 略差，已回退。
+ */
 final class VoiceEngine {
     interface Progress { void update(String text); boolean cancelled(); void segment(JSONObject row) throws Exception; }
     static final int RATE = 16000, MAX_SECONDS = 600;
+    /** 自动判断人数时的聚类阈值与小簇并入阈值（秒）。 */
+    static final float AUTO_THRESHOLD = 0.65f;
+    static final double MIN_CLUSTER_SECONDS = 5, CENTROID_MAX_SECONDS = 20;
     static void check(Progress p) { if (p.cancelled()) throw new CancellationException(); }
     // sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer;, which is not emitted
     // by a Java lambda implementing Kotlin's generic Function3 interface.
@@ -27,16 +38,17 @@ final class VoiceEngine {
             return progress.cancelled() ? 1 : 0;
         }
     }
+    private static int threads() { return Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)); }
 
     static JSONArray transcribe(AssetManager assets, float[] samples, int speakers, Progress p) throws Exception {
         check(p);
         p.update("正在加载本机发言人模型…");
         OfflineSpeakerDiarizationConfig dc = new OfflineSpeakerDiarizationConfig();
         dc.getSegmentation().getPyannote().setModel("voice-models/segmentation.onnx");
-        dc.getSegmentation().setNumThreads(2);
-        dc.setEmbedding(new SpeakerEmbeddingExtractorConfig("voice-models/speaker.onnx", 2, false, "cpu"));
+        dc.getSegmentation().setNumThreads(threads());
+        dc.setEmbedding(new SpeakerEmbeddingExtractorConfig("voice-models/speaker.onnx", threads(), false, "cpu"));
         dc.getClustering().setNumClusters(speakers > 0 ? speakers : -1);
-        dc.getClustering().setThreshold(0.5f);
+        dc.getClustering().setThreshold(speakers > 0 ? 0.5f : AUTO_THRESHOLD);
         OfflineSpeakerDiarizationSegment[] raw;
         OfflineSpeakerDiarization diarizer = new OfflineSpeakerDiarization(assets, dc);
         try {
@@ -44,13 +56,24 @@ final class VoiceEngine {
         } finally { diarizer.release(); }
         check(p);
         Arrays.sort(raw, Comparator.comparingDouble(OfflineSpeakerDiarizationSegment::getStart));
-        // Keep speaker IDs consistent across the full recording; merge only adjacent same-speaker turns.
+        final double total = samples.length / (double) RATE;
+        List<double[]> segs = new ArrayList<>();
+        for (OfflineSpeakerDiarizationSegment s : raw) {
+            double start = Math.max(0, s.getStart()), end = Math.min(total, s.getEnd());
+            if (end - start >= .05) segs.add(new double[]{start, end, s.getSpeaker()});
+        }
+        if (speakers <= 0 && segs.size() > 1) {
+            p.update("正在核对发言人…");
+            mergeSmallClusters(assets, samples, segs, p);
+        }
+        check(p);
+        // Keep speaker IDs consistent across the full recording (numbered by first appearance); merge only adjacent same-speaker turns.
         List<double[]> turns = new ArrayList<>();
         LinkedHashMap<Integer, Integer> ids = new LinkedHashMap<>();
-        for (OfflineSpeakerDiarizationSegment s : raw) {
-            double start = Math.max(0, s.getStart()), end = Math.min(samples.length / (double)RATE, s.getEnd());
+        for (double[] s : segs) {
+            double start = s[0], end = s[1];
             if (end - start < .15) continue;
-            int id = ids.computeIfAbsent(s.getSpeaker(), k -> ids.size() + 1);
+            int id = ids.computeIfAbsent((int) s[2], k -> ids.size() + 1);
             double[] last = turns.isEmpty() ? null : turns.get(turns.size() - 1);
             if (last != null && (int)last[2] == id && start - last[1] <= .45 && end - last[0] <= 25) last[1] = Math.max(last[1], end);
             else turns.add(new double[]{start, end, id});
@@ -63,7 +86,7 @@ final class VoiceEngine {
         rc.getModelConfig().getSenseVoice().setLanguage("auto");
         rc.getModelConfig().getSenseVoice().setUseInverseTextNormalization(true);
         rc.getModelConfig().setTokens("voice-models/tokens.txt");
-        rc.getModelConfig().setNumThreads(2);
+        rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);
         try {
             for (int i = 0; i < turns.size(); i++) {
@@ -91,5 +114,97 @@ final class VoiceEngine {
             }
         } finally { recognizer.release(); }
         return result;
+    }
+
+    /**
+     * 自动判断人数时，把总时长不足 MIN_CLUSTER_SECONDS 的簇逐个并入声纹中心最相近的簇；
+     * 算不出声纹（太短 / 全在重叠中）时并入时间上最近的发言人。segs 的第 3 项为簇编号，原地修改。
+     */
+    static void mergeSmallClusters(AssetManager assets, float[] x, List<double[]> segs, Progress p) {
+        java.util.Map<Integer, float[]> cen = new LinkedHashMap<>();
+        java.util.TreeSet<Integer> keys = new java.util.TreeSet<>();
+        for (double[] s : segs) keys.add((int) s[2]);
+        if (keys.size() < 2) return;
+        SpeakerEmbeddingExtractor ex = new SpeakerEmbeddingExtractor(assets, new SpeakerEmbeddingExtractorConfig("voice-models/speaker.onnx", threads(), false, "cpu"));
+        try {
+            for (int k : keys) cen.put(k, centroid(ex, x, segs, k));
+            while (cen.size() > 1) {
+                check(p);
+                int small = -1; double minDur = Double.MAX_VALUE;
+                for (int k : cen.keySet()) { double d = duration(segs, k); if (d < MIN_CLUSTER_SECONDS && d < minDur) { minDur = d; small = k; } }
+                if (small < 0) break;
+                float[] c = cen.get(small);
+                int keep = -1; double best = -2;
+                if (c != null) for (java.util.Map.Entry<Integer, float[]> e : cen.entrySet()) {
+                    if (e.getKey() == small || e.getValue() == null) continue;
+                    double sim = dot(c, e.getValue());
+                    if (sim > best) { best = sim; keep = e.getKey(); }
+                }
+                if (keep < 0) keep = nearestInTime(segs, small, cen.keySet());
+                if (keep < 0) break;
+                for (double[] s : segs) if ((int) s[2] == small) s[2] = keep;
+                cen.remove(small);
+                float[] merged = centroid(ex, x, segs, keep);
+                if (merged != null) cen.put(keep, merged);
+            }
+        } finally { ex.release(); }
+    }
+    private static double duration(List<double[]> segs, int k) { double d = 0; for (double[] s : segs) if ((int) s[2] == k) d += s[1] - s[0]; return d; }
+    private static double dot(float[] a, float[] b) { double s = 0; for (int i = 0; i < Math.min(a.length, b.length); i++) s += a[i] * b[i]; return s; }
+    private static int nearestInTime(List<double[]> segs, int k, java.util.Set<Integer> alive) {
+        int best = -1; double bestDist = Double.MAX_VALUE;
+        for (double[] a : segs) {
+            if ((int) a[2] != k) continue;
+            double mid = (a[0] + a[1]) / 2;
+            for (double[] b : segs) {
+                int id = (int) b[2];
+                if (id == k || !alive.contains(id)) continue;
+                double d = Math.abs((b[0] + b[1]) / 2 - mid);
+                if (d < bestDist) { bestDist = d; best = id; }
+            }
+        }
+        return best;
+    }
+    /** 簇 k 的声纹中心：该人不与他人重叠、≥0.5 秒的区间，从长到短累计不超过 CENTROID_MAX_SECONDS 秒，拼接后算一次并归一化。 */
+    private static float[] centroid(SpeakerEmbeddingExtractor ex, float[] x, List<double[]> segs, int k) {
+        List<double[]> parts = new ArrayList<>();
+        for (double[] s : segs) {
+            if ((int) s[2] != k) continue;
+            List<double[]> cur = new ArrayList<>(); cur.add(new double[]{s[0], s[1]});
+            for (double[] o : segs) {
+                if ((int) o[2] == k) continue;
+                List<double[]> next = new ArrayList<>();
+                for (double[] c : cur) {
+                    if (o[1] <= c[0] || o[0] >= c[1]) { next.add(c); continue; }
+                    if (o[0] > c[0]) next.add(new double[]{c[0], o[0]});
+                    if (o[1] < c[1]) next.add(new double[]{o[1], c[1]});
+                }
+                cur = next;
+            }
+            for (double[] c : cur) if (c[1] - c[0] >= .5) parts.add(c);
+        }
+        if (parts.isEmpty()) return null;
+        parts.sort((a, b) -> Double.compare(b[1] - b[0], a[1] - a[0]));
+        List<double[]> use = new ArrayList<>(); double acc = 0;
+        for (double[] c : parts) {
+            if (acc >= CENTROID_MAX_SECONDS) break;
+            double e = Math.min(c[1], c[0] + CENTROID_MAX_SECONDS - acc);
+            use.add(new double[]{c[0], e}); acc += e - c[0];
+        }
+        use.sort(Comparator.comparingDouble(a -> a[0]));
+        OnlineStream st = ex.createStream();
+        try {
+            for (double[] c : use) {
+                int a = Math.max(0, (int) (c[0] * RATE)), b = Math.min(x.length, (int) (c[1] * RATE));
+                if (b > a) st.acceptWaveform(Arrays.copyOfRange(x, a, b), RATE);
+            }
+            st.inputFinished();
+            if (!ex.isReady(st)) return null;
+            float[] v = ex.compute(st);
+            double n = 0; for (float f : v) n += f * f; n = Math.sqrt(n);
+            if (!(n > 0) || Double.isNaN(n)) return null;
+            for (int i = 0; i < v.length; i++) v[i] /= n;
+            return v;
+        } finally { st.release(); }
     }
 }

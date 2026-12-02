@@ -4,12 +4,18 @@
 
 ## 下载与独立安装
 
-- [语音版 v1.6.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.6.0)
-- [普通版 v1.6.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.6.0)
-- 本地交付：项目根目录 `exe/语音-v1.6.0.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 语音包名 `com.tiandy.daiban.voice`，versionCode 7；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
+- [语音版 v1.7.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.0)
+- [普通版 v1.7.0 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.0)
+- 本地交付：项目根目录 `exe/语音-v1.7.0.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 语音包名 `com.tiandy.daiban.voice`，versionCode 8；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
 - 支持 Android 7.0+ 的 arm64-v8a 手机（含小米 13）及 x86_64 模拟器。没有 INTERNET 权限，仅使用录音权限；导入本机音频不需要麦克风权限。
-- 本分支 `feature/offline-voice` 以普通版 v1.6.0 为基础，未合并到 main。
+- 本分支 `feature/offline-voice` 以普通版 v1.7.0 为基础，未合并到 main。
+
+## v1.7.0 更新
+
+- 适配全面屏边缘返回、系统导航栏及横屏。卡片中部左滑仍需点“确认删除”，边缘返回不会直接删除任务。
+- 任务和随想有改动时，返回或点右上角 × 先确认；取消保留草稿，未修改时直接关闭。首页两秒内连续返回两次退出，打开表单等操作会重置返回计时。
+- “跟随系统 / 浅色 / 深色”同步到页面、确认框和启动画面；新增分类可在选择窗口中直接使用输入的名称。
 
 ## 离线语音
 
@@ -23,15 +29,19 @@
 - “导出”提供 TXT、文字 JSON 和原音频 WAV。语音文字备份独立于任务备份，JSON 不含原音频；导入语音 JSON 不覆盖已有记录。
 - 卸载会删除本地任务、随想、录音和转写，请自行导出备份。
 
+v1.7.0 调整自动分人，合并部分发言时间很短的分组，以减少过度拆分；仍可能估多或估少，知道人数时可直接选择。原生语音页跟随系统切换主题；编辑姓名、记录名称或段落时保留未保存输入，等保存或取消后应用新主题；录音期间也延迟到结束后切换。选择的人数在退出重进后保留。
+
+已知限制：较长的记录名称或姓名可能在单行编辑框内换行并被裁切，完整文本仍会保存；计划在后续 v1.7.1 修复，v1.7.0 尚未修复。远场、噪声和同时说话仍需人工核对。
+
 ## 内置模型与许可
 
 引擎 sherpa-onnx 2.0.3（Apache-2.0），CPU 推理。SenseVoiceSmall 2024-07-17 int8（FunAudioLLM / 阿里巴巴，FunASR 模型协议）、pyannote segmentation-3.0（CNRS，MIT）、CAM++ 中英文高级模型（3D-Speaker / 阿里巴巴，Apache-2.0）。同时包含 ONNX Runtime（Microsoft，MIT）和 Kotlin 标准库（JetBrains，Apache-2.0）。完整许可和归属在 `源码/android/app/src/main/assets/voice-licenses`，安装后可在语音页“说明”中查看。
 
-模型与 AAR 下载地址、版本及 SHA-256 固定在 `tools/voice-models.json`。运行 `python tools/prepare_voice.py` 在构建电脑下载并校验；APK 本身没有下载代码。模型原始二进制不提交 Git，发布 APK 已包含全部模型。随后用 JDK 17、SDK 34 构建，或本机运行 `build.ps1`。本地工作树可复用上层的构建工具与私有签名。
+模型与 AAR 下载地址、版本及 SHA-256 固定在 `tools/voice-models.json`。运行 `python tools/prepare_voice.py` 在构建电脑下载并校验；APK 本身没有下载代码。模型原始二进制不提交 Git，发布 APK 已包含全部模型。随后用 JDK 17、SDK 34 构建，或本机运行 `build.ps1`。本地工作树可复用上层的构建工具与私有签名。研究用的 voice-eval 评测脚本不属于 APK 构建依赖，本次发布不包含它们。
 
 ## 使用
 
-1. 在今日页面点“新建分类”，例如监控系统、门禁、网络；点右下角 **+** 创建任务。
+1. 在今日页面点“分类”旁的“新建”，例如监控系统、门禁、网络；点右下角 **+** 创建任务。
 2. 首页“分类”用搜索选择窗口，状态独立显示“不限 / 待办 / 已完成”；管理可删除分类，保留任务并清空分类。任务的分类、厂商和负责人可直接输入，或搜索选择已有名称；每个任务只保留一个分类。
 3. 填写名称、描述、分类、厂商和负责人。**提出时间自动记录，期望完成日期只选年、月、日。**
 4. 表单顶部“记录到”可直接选任务所属日期；点整张卡片直接查看、编辑；点勾选框标记完成；**向左滑动显示“确认删除”，点击后才删除；3 秒内可撤销，也可关闭提示**，不弹删除确认框。
@@ -71,9 +81,11 @@
 
 ## 界面
 
-<img src="预览/v1.6.0/今日分类.png" width="260" alt="今日分类"> <img src="预览/v1.6.0/查看编辑.png" width="260" alt="查看编辑"> <img src="预览/v1.6.0/厂商负责人统计.png" width="260" alt="跨天统计">
+以下展示与普通版共用的基础任务界面，图片来自 main 分支。语音录音和转写界面以安装后的独立语音版为准。
 
-截图使用测试任务，新安装为空白清单。旧版期望时间在升级 / 导入时保留年月日，移除时分，并按日期统一判断逾期。日 / 周 / 月视图、优先级、关键词搜索、浅色 / 深色主题和 JSON 备份保留。备份包含全部任务字段、随想与分类；新版可读取 v1、v2 和 v3 备份。默认合并导入，相同 id 保留当前内容，只补充新记录；需要恢复整份备份时可选择覆盖导入。应用不提供云同步或到点通知。
+<img src="https://raw.githubusercontent.com/weiliang-muxue/daiban-android/main/%E9%A2%84%E8%A7%88/v1.7.0/%E4%BB%8A%E6%97%A5%E5%88%86%E7%B1%BB.png" width="260" alt="今日分类"> <img src="https://raw.githubusercontent.com/weiliang-muxue/daiban-android/main/%E9%A2%84%E8%A7%88/v1.7.0/%E6%9F%A5%E7%9C%8B%E7%BC%96%E8%BE%91.png" width="260" alt="查看编辑"> <img src="https://raw.githubusercontent.com/weiliang-muxue/daiban-android/main/%E9%A2%84%E8%A7%88/v1.7.0/%E5%8E%82%E5%95%86%E8%B4%9F%E8%B4%A3%E4%BA%BA%E7%BB%9F%E8%AE%A1.png" width="260" alt="跨天统计">
+
+以上是使用合成测试数据生成的浏览器界面预览，不是真机截图；新安装为空白清单。旧版期望时间在升级 / 导入时保留年月日，移除时分，并按日期统一判断逾期。日 / 周 / 月视图、优先级、关键词搜索、浅色 / 深色主题和 JSON 备份保留。备份包含全部任务字段、随想与分类；新版可读取 v1、v2 和 v3 备份。默认合并导入，相同 id 保留当前内容，只补充新记录；需要恢复整份备份时可选择覆盖导入。应用不提供云同步或到点通知。
 
 ## 源码与构建
 
@@ -81,8 +93,6 @@
 源码/webapp/       与普通版相同的任务 / 统计界面，加语音入口
 源码/android/      WebView、离线语音引擎、录音与系统文件选择器
 tests/             Node 规则测试和 Playwright 操作测试
-测试报告/          逐项验证记录
-预览/v1.6.0/       当前版本截图
 exe/               签名 APK 和校验值
 ```
 
@@ -113,6 +123,6 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-当前包含 24 项核心规则、7 项 Excel 导出、52 项界面 / 操作测试，共 83 项；覆盖跨周月年边界、分组、字段保存、时间计算、滑删撤销、随想独立保存与关联、旧数据兼容、备份往返和表格筛选。详细结果见 [语音版 v1.6.0 核对报告](测试报告/v1.6.0-语音核对与测试报告.md)。GitHub Actions 自动验证测试、Android 编译与 Lint。
+语音版 24 项核心规则、7 项 Excel 导出和 62 项界面 / 操作测试，共 **93 项通过**。最终 C-005 构建核对网页和 tests 文件与 C-004 一致，沿用该轮测试结果；重新执行 Release 构建、Lint 和 Android 模拟器回归，未把沿用结果计作重复运行。覆盖跨日期统计、导出备份、分类、草稿保护、返回和主题等流程。详细结果及多人语音 DER 方法见 [v1.7.0 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.0-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。DER 衡量说话人时间归属错误，不是文字准确率；本轮没有真实会议 CER/WER 结论。GitHub Actions 工作流执行测试、Android 编译与 Lint。
 
 未在小米 13 / MIUI / HyperOS 实体机测试；已使用 Android 14 模拟器验证。参考项目为 [Super Productivity](https://github.com/super-productivity/super-productivity)、[tududi](https://github.com/chrisvel/tududi)，当前交互已按实际使用要求简化。

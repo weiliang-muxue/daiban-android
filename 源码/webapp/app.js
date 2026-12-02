@@ -219,7 +219,7 @@
     document.getElementById('choiceTitle').textContent=mode==='manage'?'管理分类':mode==='filter'?'选择分类':'选择'+fieldLabels[mode];
     document.getElementById('choiceSearch').value='';
     document.getElementById('choiceSearch').placeholder='搜索'+(fieldLabels[mode]||'分类');
-    document.getElementById('choiceHint').textContent=mode==='manage'?'删除分类会保留任务，任务可重新选择分类。':'选择一项即可；未找到时，可返回直接填写新名称。';
+    document.getElementById('choiceHint').textContent=mode==='manage'?'删除分类会保留任务，任务可重新选择分类。':'选择一项即可；没有合适的，输入新名称后点“使用新'+(fieldLabels[mode]||'名称')+'”。';
     if(mode==='filter')document.getElementById('choiceHint').textContent='按分类查看任务，完成状态可在首页单独筛选。';
     document.getElementById('choiceBackdrop').hidden=false;sheet.hidden=false;document.body.style.overflow='hidden';
     ['appShell','taskSheet','ideaSheet','searchSheet'].forEach(id=>document.getElementById(id).setAttribute('inert',''));
@@ -233,10 +233,13 @@
     choiceMode='';updateUndo();
   }
   function renderChoices() {
-    const query=document.getElementById('choiceSearch').value.trim().toLocaleLowerCase();
+    const raw=document.getElementById('choiceSearch').value.trim(),query=raw.toLocaleLowerCase();
     const values=(['filter','manage','category'].includes(choiceMode)?categoryNames():fieldNames(choiceMode)).filter(v=>v.toLocaleLowerCase().includes(query));
-    const current=choiceMode==='filter'?state.category:choiceMode==='manage'?null:document.getElementById('f'+choiceMode[0].toUpperCase()+choiceMode.slice(1)).value;
+    const field=fieldLabels[choiceMode]?document.getElementById('f'+choiceMode[0].toUpperCase()+choiceMode.slice(1)):null;
+    const current=choiceMode==='filter'?state.category:field?field.value:null;
     let html=choiceMode==='filter'?'<button class="choice-option" data-choice-all aria-pressed="'+(current===null)+'">全部</button>':choiceMode!=='manage'?'<button class="choice-option" data-choice-value="" aria-pressed="'+(current==='')+'">不填写</button>':'';
+    // 表单字段：搜索不到同名项时一步使用新名称（与在输入框直接填写等价），不必关闭选择器再重新输入
+    if(field && raw && !values.includes(raw)){const name=raw.slice(0,field.maxLength>0?field.maxLength:60);html+='<button class="choice-option choice-new" data-choice-value="'+escapeHtml(name)+'" data-choice-new><span>使用新'+fieldLabels[choiceMode]+'：'+escapeHtml(name)+'</span></button>';}
     html+=values.slice(0,choiceLimit).map(v=>choiceMode==='manage'?'<div class="category-manage-row"><div><strong>'+escapeHtml(v)+'</strong><small>'+tasks.filter(t=>t.category===v).length+' 项任务</small></div><button class="category-remove" data-delete-category="'+escapeHtml(v)+'" aria-label="删除分类：'+escapeHtml(v)+'">删除</button></div>':'<button class="choice-option" data-choice-value="'+escapeHtml(v)+'" aria-pressed="'+(v===current)+'"><span>'+escapeHtml(v)+'</span>'+(v===current?'<span aria-hidden="true">✓</span>':'')+'</button>').join('');
     if(!values.length)html+='<p class="search-empty">'+(query?'没有匹配的选项':'暂无已有分类或名称')+'</p>';
     document.getElementById('choiceList').innerHTML=html;
@@ -507,7 +510,14 @@
     document.getElementById('taskSheet').inert=true;
     document.body.style.overflow='hidden';document.getElementById('ideaForm').scrollTop=0;
     if (!idea) setTimeout(()=>document.getElementById('iContent').focus(),120);
+    markClean('ideaSheet');
   }
+  /* 全面屏手势返回 / 点遮罩时，未保存内容先确认，避免误触丢失 */
+  const cleanForms={};
+  function formSnapshot(id){return Array.from(document.querySelectorAll('#'+id+' input, #'+id+' textarea, #'+id+' select')).map(e=>e.type==='checkbox'?String(e.checked):e.value).join('\u0001')+(id==='taskSheet'?'\u0001'+state.formPriority:'');}
+  function markClean(id){cleanForms[id]=formSnapshot(id);}
+  function isDirty(id){return !document.getElementById(id).hidden && cleanForms[id]!==undefined && formSnapshot(id)!==cleanForms[id];}
+  function confirmDiscard(id){return !isDirty(id) || confirm(id==='ideaSheet'?'随想还未保存，确定放弃？':'任务还未保存，确定放弃？');}
   function closeIdea() {
     document.getElementById('ideaBackdrop').hidden=true;document.getElementById('ideaSheet').hidden=true;
     document.getElementById('taskSheet').inert=false;
@@ -597,6 +607,7 @@
     document.body.style.overflow = 'hidden';
     document.getElementById('taskForm').scrollTop = 0;
     if (!task) setTimeout(function () { if(document.getElementById('choiceSheet').hidden && !document.getElementById('taskSheet').hidden)document.getElementById('fTitle').focus(); }, 120);
+    markClean('taskSheet');
   }
   function closeSheet() {
     document.getElementById('sheetBackdrop').hidden = true;
@@ -645,14 +656,24 @@
   }
 
   /* ---------- 主题 ---------- */
+  // Android 13+ 的 WebView 按应用主题（浅色）回答 prefers-color-scheme，不随系统变化；
+  // “跟随系统”优先询问安卓壳的系统深色状态，浏览器预览仍用媒体查询。
+  function systemPrefersDark() {
+    const bridge = window.AndroidBackup;
+    if (bridge && typeof bridge.isSystemDark === 'function') { try { return !!bridge.isSystemDark(); } catch (e) { /* 回退到媒体查询 */ } }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
   function applyTheme() {
     const t = settings.theme || 'system';
-    const dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const dark = t === 'dark' || (t === 'system' && systemPrefersDark());
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#14161D' : '#4A67E8');
-    if (window.AndroidBackup) window.AndroidBackup.setDarkMode(dark);
+    // 安卓壳据此设置系统栏，并记住深浅色与是否跟随系统，下次冷启动在页面加载前就用对背景
+    if (window.AndroidBackup && typeof window.AndroidBackup.setDarkMode === 'function') window.AndroidBackup.setDarkMode(dark, t === 'system');
   }
+  // 安卓壳在系统深浅色切换时调用（清单声明了 uiMode，页面不重建）
+  window.systemThemeChanged = function () { if ((settings.theme || 'system') === 'system') applyTheme(); };
 
   /* ---------- 事件绑定 ---------- */
   document.getElementById('viewTabs').addEventListener('click', function (e) {
@@ -683,19 +704,25 @@
   });
 
   document.getElementById('fab').addEventListener('click', function () { if(state.tab==='ideas')openIdea(null);else openSheet(null); });
-  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  document.getElementById('sheetClose').addEventListener('click', function () { if (confirmDiscard('taskSheet')) closeSheet(); });
   document.getElementById('btnSearch').addEventListener('click', ()=>{if(state.tab==='ideas')document.getElementById('ideaSearch').focus();else openSearch();});
   document.getElementById('searchClose').addEventListener('click', closeSearch);
-  document.getElementById('sheetBackdrop').addEventListener('click', function () { closeSheet(); closeSearch(); });
+  document.getElementById('sheetBackdrop').addEventListener('click', function () { if(!confirmDiscard('taskSheet'))return; closeSheet(); closeSearch(); });
   document.getElementById('searchInput').addEventListener('input', function (e) { runSearch(e.target.value); });
   document.getElementById('main').addEventListener('input',e=>{if(e.target.id==='ideaSearch'){state.ideaQuery=e.target.value;document.getElementById('ideaList').innerHTML=ideaRows();}});
   document.getElementById('fRecordDate').addEventListener('change',e=>{document.getElementById('recordDateLabel').textContent=e.target.value;});
   document.getElementById('btnTaskIdea').addEventListener('click',()=>openIdea(null,state.editingId));
   document.getElementById('linkedIdeas').addEventListener('click',e=>{const el=e.target.closest('[data-linked-idea]');if(el)openIdea(ideas.find(i=>i.id===el.dataset.linkedIdea));});
-  document.getElementById('ideaClose').addEventListener('click',closeIdea);
-  document.getElementById('ideaBackdrop').addEventListener('click',closeIdea);
+  document.getElementById('ideaClose').addEventListener('click',()=>{if(confirmDiscard('ideaSheet'))closeIdea();});
+  document.getElementById('ideaBackdrop').addEventListener('click',()=>{if(confirmDiscard('ideaSheet'))closeIdea();});
   document.getElementById('iTask').addEventListener('change',e=>{document.getElementById('viewIdeaTask').hidden=!tasks.some(t=>t.id===e.target.value);});
-  document.getElementById('viewIdeaTask').addEventListener('click',()=>{const task=tasks.find(t=>t.id===document.getElementById('iTask').value);closeIdea();if(task && (document.getElementById('taskSheet').hidden || state.editingId!==task.id))openSheet(task);});
+  document.getElementById('viewIdeaTask').addEventListener('click',()=>{
+    const task=tasks.find(t=>t.id===document.getElementById('iTask').value);
+    const replacing=!!task && !document.getElementById('taskSheet').hidden && state.editingId!==task.id;
+    // 跳转会关闭随想、并可能替换正在编辑的另一项任务：两处有未保存内容都先确认
+    if(!confirmDiscard('ideaSheet') || replacing && !confirmDiscard('taskSheet'))return;
+    closeIdea();if(task && (document.getElementById('taskSheet').hidden || state.editingId!==task.id))openSheet(task);
+  });
   document.getElementById('ideaForm').addEventListener('submit',e=>{
     e.preventDefault();const content=document.getElementById('iContent').value.trim();if(!content)return;
     const old=ideas.find(i=>i.id===state.editingIdeaId),taskId=document.getElementById('iTask').value,task=tasks.find(t=>t.id===taskId),now=Core.localDateTime();
@@ -820,9 +847,17 @@
       if(row===except)return;row.classList.remove('swipe-revealed');const b=row.querySelector('.swipe-delete');b.tabIndex=-1;b.setAttribute('aria-hidden','true');
     });
   }
+  // 系统侧边返回手势区：安卓壳（API 29+）在页面加载完成和数值变化时传入左右实际宽度（CSS px），
+  // 左滑起手避开 max(32, 宽度 + 8)；未提供或无效时两侧都按 32。
+  const edgeGuard = { left: 32, right: 32 };
+  window.setGestureInsets = function (left, right) {
+    const guard = v => { v = Number(v); return Math.max(32, (Number.isFinite(v) && v > 0 ? Math.min(v, 200) : 0) + 8); };
+    edgeGuard.left = guard(left); edgeGuard.right = guard(right);
+    return [edgeGuard.left, edgeGuard.right];
+  };
   taskMain.addEventListener('pointerdown', function (e) {
     const card = e.target.closest('[data-open], [data-idea-open]');
-    if (!card || e.target.closest('button') || e.button !== 0 || e.clientX<24 || e.clientX>innerWidth-24) return;
+    if (!card || e.target.closest('button') || e.button !== 0 || e.clientX < edgeGuard.left || e.clientX > innerWidth - edgeGuard.right) return; // 避开系统侧边返回手势区
     closeSwipeRows(card.parentElement);
     swipe = {card, pointer:e.pointerId, x:e.clientX, y:e.clientY, base:card.parentElement.classList.contains('swipe-revealed')?-96:0, dx:0, locked:false};
   });
@@ -1018,6 +1053,30 @@
     } catch (err) { alert('导入失败：' + err.message); }
   }
   window.receiveBackup = importBackup;
+  /* 只关闭最上层弹层（层级：选择器 > 随想 > 任务 > 搜索），有未保存内容先确认；没有弹层时返回 false */
+  function closeTopLayer() {
+    const shown=id=>!document.getElementById(id).hidden;
+    if (shown('choiceSheet')) { closeChoices(); return true; }
+    if (shown('ideaSheet')) { if (confirmDiscard('ideaSheet')) closeIdea(); return true; }
+    if (shown('taskSheet')) { if (confirmDiscard('taskSheet')) closeSheet(); return true; }
+    if (shown('searchSheet')) { closeSearch(); return true; }
+    return false;
+  }
+  /* 安卓返回键 / 全面屏侧滑返回：逐层关闭 → 收起左滑 → 回到任务首页；首页 2 秒内再返回一次才退出。
+     其间处理过任何一层都会重新计时，避免关闭弹层后紧接着的返回被误当成“第二次”而退出。 */
+  let lastBackAt=0;
+  window.handleBack = function () {
+    let handled=closeTopLayer();
+    if (!handled && document.querySelector('.swipe-revealed')) { closeSwipeRows(); handled=true; }
+    if (!handled && (state.tab !== 'tasks' || state.crossDay)) { state.tab='tasks'; state.crossDay=false; render(true); handled=true; }
+    if (handled) { lastBackAt=0; return 'handled'; }
+    if (Date.now()-lastBackAt < 2000) { lastBackAt=0; return 'exit'; }
+    lastBackAt=Date.now(); toast('再返回一次退出'); return 'handled';
+  };
+  /* 第一次返回后，只要用户又点了界面（例如打开再用 × 关闭弹层），就不再算作连续返回。
+     用 click 而不是 pointerdown：全面屏边缘返回手势会先把按下事件交给页面、识别为返回后再 pointercancel，
+     这种按下不产生 click，连续两次侧滑仍能退出。 */
+  document.addEventListener('click', () => { lastBackAt=0; }, true);
   document.getElementById('btnVoice').addEventListener('click', () => {
     if (window.AndroidVoice) window.AndroidVoice.open(document.documentElement.getAttribute('data-theme') === 'dark');
     else toast('离线语音请在语音版安卓安装包中使用');
@@ -1056,7 +1115,7 @@
       const first=controls[0],last=controls[controls.length-1];
       if(!choice.contains(document.activeElement)||e.shiftKey&&document.activeElement===first||!e.shiftKey&&document.activeElement===last){e.preventDefault();(e.shiftKey?last:first).focus();}
     }
-    if (e.key === 'Escape') { if(!document.getElementById('choiceSheet').hidden){closeChoices();return;} if(!document.getElementById('ideaSheet').hidden)closeIdea();else {closeSheet();closeSearch();} }
+    if (e.key === 'Escape') closeTopLayer(); // 与安卓返回一致：只关最上层，未保存内容先确认
   });
 
   function updateFormAge() {

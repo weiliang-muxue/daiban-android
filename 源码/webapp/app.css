@@ -485,3 +485,7 @@ html[data-theme=light] { color-scheme: light; }
 .choice-count { display:block; padding-top:8px; color:var(--text-2); }
 .field-suggestions button { min-height:44px; max-width:100%; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.choice-new { color:var(--primary); font-weight:600; }
+/* 冷启动：脚本确定深浅主题前不绘制页面，透出安卓壳按上次主题预设的背景，避免深色用户先白后黑 */
+html:not([data-theme]), html:not([data-theme]) body { background:transparent; }
+html:not([data-theme]) body { visibility:hidden; }
