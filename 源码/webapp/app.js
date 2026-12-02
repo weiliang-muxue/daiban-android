@@ -200,13 +200,81 @@
       '<div class="task-compact-time"><span data-age-id="'+t.id+'">'+ageText(t)+'</span>'+(Core.isOverdue(t) ? '<span class="overdue-text">逾期 '+Core.durationLabel(Date.now()-Core.expectedDeadline(t))+'</span>' : '')+'</div></div></article></div>';
   }
   function renderCategories() {
-    const names = categoryNames();
-    return '<div class="category-heading"><h3>分类 / 模块</h3><button class="text-btn" data-act="new-category">＋ 新建分类</button></div>' +
-      '<div class="category-list" aria-label="任务分类"><button class="filter-chip' + (state.category === null ? ' active' : '') + '" data-category-all>全部</button>' +
-      names.map(name => '<button class="filter-chip' + (state.category === name ? ' active' : '') + '" data-category="' + escapeHtml(name) + '">' + escapeHtml(name) + '</button>').join('') + '</div>';
+    return '<div class="category-toolbar"><span class="filter-label">分类</span>' +
+      '<button id="categoryFilter" class="category-select" data-act="choose-category" aria-label="选择分类"><span>'+escapeHtml(state.category === null ? '全部' : state.category)+'</span><span aria-hidden="true">▾</span></button>' +
+      '<button class="text-btn" data-act="manage-categories">管理</button><button class="text-btn" data-act="new-category">＋ 新建</button></div>';
   }
+  let choiceMode = '', choiceLimit = 50, choiceReturn = null;
+  const fieldLabels = {category:'分类',vendor:'厂商',assignee:'负责人'};
+  function refreshFieldChoices() {
+    for (const key of Object.keys(fieldLabels)) {
+      const count=(key==='category'?categoryNames():fieldNames(key)).length;
+      document.getElementById(key+'Options').innerHTML=count ? '<button type="button" data-choose="'+key+'">选择已有'+fieldLabels[key]+'（'+count+'） ▾</button>' : '';
+    }
+  }
+  function openChoices(mode) {
+    choiceReturn=document.activeElement; if(choiceReturn instanceof HTMLElement)choiceReturn.blur();
+    choiceMode=mode;choiceLimit=50;
+    const sheet=document.getElementById('choiceSheet');sheet.dataset.mode=mode;
+    document.getElementById('choiceTitle').textContent=mode==='manage'?'管理分类':mode==='filter'?'选择分类':'选择'+fieldLabels[mode];
+    document.getElementById('choiceSearch').value='';
+    document.getElementById('choiceSearch').placeholder='搜索'+(fieldLabels[mode]||'分类');
+    document.getElementById('choiceHint').textContent=mode==='manage'?'删除分类会保留任务，任务可重新选择分类。':'选择一项即可；未找到时，可返回直接填写新名称。';
+    if(mode==='filter')document.getElementById('choiceHint').textContent='按分类查看任务，完成状态可在首页单独筛选。';
+    document.getElementById('choiceBackdrop').hidden=false;sheet.hidden=false;document.body.style.overflow='hidden';
+    ['appShell','taskSheet','ideaSheet','searchSheet'].forEach(id=>document.getElementById(id).setAttribute('inert',''));
+    renderChoices();updateUndo();document.getElementById('choiceClose').focus({preventScroll:true});
+  }
+  function closeChoices() {
+    document.getElementById('choiceSheet').hidden=true;document.getElementById('choiceBackdrop').hidden=true;
+    ['appShell','taskSheet','ideaSheet','searchSheet'].forEach(id=>document.getElementById(id).removeAttribute('inert'));
+    document.body.style.overflow=['taskSheet','ideaSheet','searchSheet'].some(id=>!document.getElementById(id).hidden)?'hidden':'';
+    if(choiceReturn && choiceReturn.isConnected)choiceReturn.focus({preventScroll:true});
+    choiceMode='';updateUndo();
+  }
+  function renderChoices() {
+    const query=document.getElementById('choiceSearch').value.trim().toLocaleLowerCase();
+    const values=(['filter','manage','category'].includes(choiceMode)?categoryNames():fieldNames(choiceMode)).filter(v=>v.toLocaleLowerCase().includes(query));
+    const current=choiceMode==='filter'?state.category:choiceMode==='manage'?null:document.getElementById('f'+choiceMode[0].toUpperCase()+choiceMode.slice(1)).value;
+    let html=choiceMode==='filter'?'<button class="choice-option" data-choice-all aria-pressed="'+(current===null)+'">全部</button>':choiceMode!=='manage'?'<button class="choice-option" data-choice-value="" aria-pressed="'+(current==='')+'">不填写</button>':'';
+    html+=values.slice(0,choiceLimit).map(v=>choiceMode==='manage'?'<div class="category-manage-row"><div><strong>'+escapeHtml(v)+'</strong><small>'+tasks.filter(t=>t.category===v).length+' 项任务</small></div><button class="category-remove" data-delete-category="'+escapeHtml(v)+'" aria-label="删除分类：'+escapeHtml(v)+'">删除</button></div>':'<button class="choice-option" data-choice-value="'+escapeHtml(v)+'" aria-pressed="'+(v===current)+'"><span>'+escapeHtml(v)+'</span>'+(v===current?'<span aria-hidden="true">✓</span>':'')+'</button>').join('');
+    if(!values.length)html+='<p class="search-empty">'+(query?'没有匹配的选项':'暂无已有分类或名称')+'</p>';
+    document.getElementById('choiceList').innerHTML=html;
+    document.getElementById('choiceCount').textContent='共 '+values.length+' 项';
+    document.getElementById('choiceMore').hidden=values.length<=choiceLimit;
+  }
+  function removeCategory(name) {
+    if(startupError){alert(startupError);return;}
+    const count=tasks.filter(t=>t.category===name).length;
+    if(!confirm('删除分类“'+name+'”？'+(count?'其中 '+count+' 项任务会保留，并清空分类。':'此分类没有任务。')))return;
+    const nextTasks=tasks.map(t=>t.category===name?{...t,category:''}:t),nextSettings={...settings,categories:(settings.categories||[]).filter(v=>v!==name)};
+    const originals=[],written=[];
+    try {
+      for(const [key,value] of [[TASKS_KEY,nextTasks],[SETTINGS_KEY,nextSettings]])originals.push([key,localStorage.getItem(key),JSON.stringify(value)]);
+      for(const [key,old,value] of originals){localStorage.setItem(key,value);written.push([key,old]);}
+    } catch(e) {
+      try {for(const [key,old] of written.reverse()){if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);}}
+      catch(restoreError){startupError='存储异常，请先导出备份并重新打开应用。';}
+      alert('分类删除未完成，存储空间不足或不可用。');return;
+    }
+    tasks=nextTasks;settings=nextSettings;clearUndo();
+    if(state.category===name)state.category=null;
+    if(state.stats.category===name)state.stats.category=null;
+    render();renderChoices();toast('分类已删除，任务已保留');
+  }
+  document.getElementById('choiceClose').addEventListener('click',closeChoices);
+  document.getElementById('choiceBackdrop').addEventListener('click',closeChoices);
+  document.getElementById('choiceSearch').addEventListener('input',()=>{choiceLimit=50;renderChoices();});
+  document.getElementById('choiceMore').addEventListener('click',()=>{choiceLimit+=50;renderChoices();});
+  document.getElementById('choiceList').addEventListener('click',e=>{
+    const remove=e.target.closest('[data-delete-category]');if(remove){removeCategory(remove.dataset.deleteCategory);return;}
+    const pick=e.target.closest('[data-choice-value],[data-choice-all]');if(!pick)return;
+    if(choiceMode==='filter'){state.category=pick.hasAttribute('data-choice-all')?null:pick.dataset.choiceValue;render(true);}
+    else document.getElementById('f'+choiceMode[0].toUpperCase()+choiceMode.slice(1)).value=pick.dataset.choiceValue;
+    closeChoices();
+  });
   function createCategory() {
-    const answer = prompt('新建分类 / 模块（最多 30 字）');
+    const answer = prompt('新建分类（最多 30 字）');
     if (answer === null) return;
     const name = answer.trim();
     if (!name || name.length > 30) { toast('请输入 1 至 30 字的分类名称'); return; }
@@ -247,8 +315,8 @@
       '</div></div>';
 
     html += renderCategories();
-    html += '<div class="filter-row">' +
-      ['all:全部', 'pending:待办', 'done:已完成'].map(function (x) {
+    html += '<div class="filter-row" aria-label="完成状态"><span class="filter-label">状态</span>' +
+      ['all:不限', 'pending:待办', 'done:已完成'].map(function (x) {
         const p = x.split(':');
         return '<button class="filter-chip' + (state.filter === p[0] ? ' active' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>';
       }).join('') + '<button class="text-btn cross-day" data-act="cross-day">跨天待办</button></div>';
@@ -392,7 +460,7 @@
       '<p class="stats-summary">完成率 <strong>' + summary.pct + '%</strong> · 最长待办 ' + (summary.pending ? Core.durationLabel(summary.maxPendingMs) : '—') + '</p>';
     html+=controls+'<button class="btn-primary export-sheet-btn stats-export" data-act="export-filtered"'+(invalid?' disabled':'')+'>导出筛选结果 · Excel</button>';
     html += '<div class="chart-card group-card"><label class="field"><span class="field-label">分组统计</span><select id="statsGroup">' +
-      [['vendor','按厂商'],['assignee','按负责人'],['vendorAssignee','厂商＋负责人'],['category','按分类 / 模块']].map(([v,label]) => '<option value="' + v + '"' + (f.groupBy === v ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
+      [['vendor','按厂商'],['assignee','按负责人'],['vendorAssignee','厂商＋负责人'],['category','按分类']].map(([v,label]) => '<option value="' + v + '"' + (f.groupBy === v ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>';
     if (!groups.length) html += '<p class="search-empty">没有符合筛选条件的任务</p>';
     else html += '<p class="field-hint">点击组名查看对应任务明细。</p><div class="table-scroll" tabindex="0" aria-label="分组统计表"><table><thead><tr><th>分组</th><th>总数</th><th>待办</th><th>完成</th><th>逾期</th></tr></thead><tbody>' +
       groups.map((g,i) => '<tr><th><button class="group-link" data-group-index="' + i + '">' + g.values.map(v => escapeHtml(v || (f.groupBy === 'category' ? '未填写' : '未填写'))).join(' / ') + '</button><small class="group-caption">完成率 ' + g.pct + '%' + (g.pending ? '<br>最长待办 ' + Core.durationLabel(g.maxPendingMs) : '') + '</small></th><td>' + g.total + '</td><td>' + g.pending + '</td><td>' + g.done + '</td><td class="' + (g.overdue ? 'overdue-text' : '') + '">' + g.overdue + '</td></tr>').join('') + '</tbody></table></div>';
@@ -517,9 +585,7 @@
     state.formProposedAt = task ? Core.proposedAt(task) : Core.localDateTime();
     document.getElementById('formProposedAt').textContent = '提出时间：' + state.formProposedAt.replace('T', ' ');
     document.getElementById('fExpectedAt').value = task ? task.expectedAt || '' : '';
-    for (const [key,values] of [['category',categoryNames()],['vendor',fieldNames('vendor')],['assignee',fieldNames('assignee')]]) {
-      document.getElementById(key + 'Options').innerHTML = values.map(v => '<button type="button" data-suggest="f'+key[0].toUpperCase()+key.slice(1)+'" data-value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</button>').join('');
-    }
+    refreshFieldChoices();
     updateFormAge();
     document.getElementById('fDone').checked = task ? !!task.done : false;
     document.getElementById('btnDelete').hidden = !task;
@@ -530,7 +596,7 @@
     document.getElementById('taskSheet').hidden = false;
     document.body.style.overflow = 'hidden';
     document.getElementById('taskForm').scrollTop = 0;
-    if (!task) setTimeout(function () { document.getElementById('fTitle').focus(); }, 120);
+    if (!task) setTimeout(function () { if(document.getElementById('choiceSheet').hidden && !document.getElementById('taskSheet').hidden)document.getElementById('fTitle').focus(); }, 120);
   }
   function closeSheet() {
     document.getElementById('sheetBackdrop').hidden = true;
@@ -705,14 +771,14 @@
     const left=Math.ceil((undoDeadline-Date.now())/1000);
     if(left<=0){clearUndo();return;}
     document.getElementById('undoCountdown').textContent=left+'秒';
-    document.getElementById('undoBar').hidden=['taskSheet','ideaSheet','searchSheet'].some(id=>!document.getElementById(id).hidden);
+    document.getElementById('undoBar').hidden=['taskSheet','ideaSheet','searchSheet','choiceSheet'].some(id=>!document.getElementById(id).hidden);
   }
   document.getElementById('undoDismiss').addEventListener('click',clearUndo);
   function showUndo(kind) {
     if(kind==='ideas')deletedTasks=[];else deletedIdeas=[];
     const bar=document.getElementById('undoBar');
     document.getElementById('undoLabel').textContent=kind==='ideas' ? '已删除 '+deletedIdeas.length+' 条随想' : '已删除 '+deletedTasks.length+' 项任务';
-    bar.hidden=false;clearInterval(undoTimer);undoDeadline=Date.now()+8000;updateUndo();undoTimer=setInterval(updateUndo,250);
+    bar.hidden=false;clearInterval(undoTimer);undoDeadline=Date.now()+3000;updateUndo();undoTimer=setInterval(updateUndo,250);
   }
   function deleteIdea(id) {
     const index=ideas.findIndex(i=>i.id===id);if(index<0)return;const idea=ideas[index];
@@ -863,6 +929,8 @@
     if (act) {
       const a = act.dataset.act;
       if (a === 'new-category') createCategory();
+      else if (a === 'choose-category') openChoices('filter');
+      else if (a === 'manage-categories') openChoices('manage');
       else if (a === 'cross-day') { state.crossDay=true;state.crossDayLimit=100;render(true); }
       else if (a === 'back-calendar') {state.crossDay=false;render(true);}
       else if (a === 'more-cross-day') {state.crossDayLimit+=100;render();}
@@ -982,19 +1050,22 @@
     if (e.target.id === 'jumpDate' && Core.validDate(e.target.value)) { state.cursor = e.target.value; state.filter = 'all'; state.category = null; render(true); }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if(!document.getElementById('ideaSheet').hidden)closeIdea();else {closeSheet();closeSearch();} }
+    const choice=document.getElementById('choiceSheet');
+    if(e.key==='Tab' && !choice.hidden){
+      const controls=[...choice.querySelectorAll('button,input,[tabindex]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.getClientRects().length);
+      const first=controls[0],last=controls[controls.length-1];
+      if(!choice.contains(document.activeElement)||e.shiftKey&&document.activeElement===first||!e.shiftKey&&document.activeElement===last){e.preventDefault();(e.shiftKey?last:first).focus();}
+    }
+    if (e.key === 'Escape') { if(!document.getElementById('choiceSheet').hidden){closeChoices();return;} if(!document.getElementById('ideaSheet').hidden)closeIdea();else {closeSheet();closeSearch();} }
   });
 
   function updateFormAge() {
     const value = state.formProposedAt;
     document.getElementById('formAge').textContent = Core.validDateTime(value) ? ageText({proposedAt:value}) : '';
   }
-  // Keep suggestions in normal document flow: Android's native datalist popup
-  // can float over unrelated fields when the IME resizes a scrolled WebView.
+  // Searchable in-page choices avoid the native datalist/IME floating popup.
   document.getElementById('taskForm').addEventListener('click',e=>{
-    const option=e.target.closest('[data-suggest]');if(!option)return;
-    const input=document.getElementById(option.dataset.suggest);input.value=option.dataset.value;
-    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+    const button=e.target.closest('[data-choose]');if(button)openChoices(button.dataset.choose);
   });
   function keepInputVisible() {
     const active=document.activeElement,body=active&&active.closest('.sheet-body');
