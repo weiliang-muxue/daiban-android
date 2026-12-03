@@ -23,6 +23,11 @@
     if (t.proposedAt) return t.proposedAt;
     return Number.isFinite(t.createdAt) && validDateTime(localDateTime(t.createdAt)) ? localDateTime(t.createdAt) : t.date + 'T00:00';
   }
+  // 列表、统计明细、Excel 共用：提出时间 → 创建时间 → id，保证同一分钟内顺序一致。
+  function compareProposed(a, b) {
+    const ca = Number(a.createdAt) || 0, cb = Number(b.createdAt) || 0, ia = String(a.id || ''), ib = String(b.id || '');
+    return proposedAt(a).localeCompare(proposedAt(b)) || ca - cb || (ia < ib ? -1 : ia > ib ? 1 : 0);
+  }
   function elapsedMs(t, now = Date.now()) {
     const end = t.done && t.completedAt ? new Date(t.completedAt).getTime() : now;
     return Math.max(0, end - new Date(proposedAt(t)).getTime());
@@ -167,5 +172,5 @@
       ideas:currentIdeas.concat(addedIdeas),addedIdeas:addedIdeas.length};
   }
   return { uid, validDate, addDays, normalizeTasks, normalizeSettings, normalizeIdeas, toggleTask, validateBackup, mergeBackup,
-    localDateTime, validDateTime, proposedAt, elapsedMs, durationLabel, expectedDeadline, isOverdue, rangeFor, filterTasks, summarize, groupTasks };
+    localDateTime, validDateTime, proposedAt, compareProposed, elapsedMs, durationLabel, expectedDeadline, isOverdue, rangeFor, filterTasks, summarize, groupTasks };
 });

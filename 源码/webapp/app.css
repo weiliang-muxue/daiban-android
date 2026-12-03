@@ -275,6 +275,10 @@ svg { display: block; }
 }
 .fab:active { opacity: .85; }
 .fab[hidden] { display: none; }
+/* 宽屏（横屏手机、平板）：FAB 移到 480 内容列右侧空白处，不再压住分类“＋ 新建”等列内控件 */
+@media (min-width: 640px) {
+  .fab { right: calc(50% - 240px - 52px - 16px); }
+}
 
 /* ============ 弹层 ============ */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(20, 24, 40, .4); }
@@ -377,14 +381,13 @@ html[data-theme=dark] { color-scheme: dark; }
 html[data-theme=light] { color-scheme: light; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* Work modules and cross-day reporting. */
+/* Work modules and the all-tasks list. */
 .category-heading, .task-group-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .category-heading h3, .task-group-title { font-size: 14px; margin: 12px 0 8px; }
 .task-group-title small { font-size: 11px; font-weight: 400; color: var(--text-2); }
 .category-list, .stats-presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
 .text-btn { color: var(--primary); font-size: 12px; padding: 7px 2px; }
 .filter-row { flex-wrap: wrap; align-items: center; }
-.cross-day { margin-left: auto; }
 .gesture-hint { font-size: 11px; color: var(--text-2); margin: 8px 0; }
 .business-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12px; color: var(--text-2); margin-top: 7px; overflow-wrap: anywhere; }
 .business-meta b { font-weight: 500; color: var(--text); }
@@ -458,7 +461,7 @@ html[data-theme=light] { color-scheme: light; }
 .stats-advanced > summary { padding: 14px; cursor: pointer; font-size: 14px; color: var(--primary); }
 .stats-advanced .stats-controls { padding: 0 14px 14px; }
 .stats-export { margin: 0 0 16px; }
-.cross-day-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.all-heading .ideas-intro { margin-top: 2px; }
 .list-export { display: block; width: 100%; padding: 14px; margin: 16px 0 68px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--primary); font-size: 14px; }
 .idea-related-button { display: block; text-align: left; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; font-size: 13px; }
 

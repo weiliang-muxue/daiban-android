@@ -63,7 +63,7 @@ async function main(){
   await p.locator('[data-toggle=a]').click();assert.equal((await tasks(p))[0].completedAt,'');
  },[sample()]);
  await check('表单手动勾选完成，旧重复任务不会再生成后继',async p=>{
-  await p.locator('.task-title').click();await p.locator('#fDone').check();await save(p);assert.equal((await tasks(p)).length,1);assert.equal((await tasks(p))[0].done,true);assert.match(await p.locator('.ring-center').innerText(),/100%/);
+  await p.locator('[data-view=day]').click();await p.locator('.task-title').click();await p.locator('#fDone').check();await save(p);assert.equal((await tasks(p)).length,1);assert.equal((await tasks(p))[0].done,true);assert.match(await p.locator('.ring-center').innerText(),/100%/);
  },[sample({repeat:'daily',subtasks:[{id:'s',title:'历史步骤',done:false}],progress:50})]);
  await check('左滑只显示确认删除按钮，点按钮删除并可撤销',async p=>{
   let dialogs=0;p.on('dialog',async d=>{dialogs++;await d.dismiss();});await swipe(p);assert.equal((await tasks(p)).length,1);assert.equal(await p.locator('#undoBar').isHidden(),true);await p.locator('.swipe-revealed .swipe-delete').click();assert.equal((await tasks(p)).length,0);assert.equal(dialogs,0);assert.equal(await p.locator('#undoBar').isVisible(),true);
@@ -93,8 +93,54 @@ async function main(){
   await p.locator('#stats-assignee').selectOption('v:张三');assert.equal(await summary(p,'total'),'1');assert.equal(await p.locator('.stats-details .task-card').count(),1);
   await p.locator('[data-act=reset-stats]').click();await p.locator('#statsGroup').selectOption('vendor');await p.getByRole('button',{name:'厂商甲',exact:true}).click();assert.equal(await summary(p,'total'),'2');
  },cohort);
- await check('跨天待办包含往日任务，逾期与提出时长显示准确',async p=>{
-  await p.locator('[data-act=cross-day]').click();assert.equal(await p.locator('.cross-day-list .task-card').count(),3);assert.equal(await p.locator('#statsAdvanced').count(),0);
+ await check('打开默认显示“全部”：跨日期按提出时间升序，状态默认不限，可与分类组合，重开仍是全部',async p=>{
+  assert.deepEqual(await p.locator('#viewTabs .tab').allInnerTexts(),['全部','日','周','月']);
+  assert.equal(await p.locator('[data-view=all]').getAttribute('aria-selected'),'true');assert.equal(await p.locator('[data-filter=all]').getAttribute('class'),'filter-chip active');
+  assert.deepEqual(await p.locator('[data-filter]').allInnerTexts(),['不限','未完成','已完成']);assert.equal(await p.locator('[data-act=cross-day]').count(),0);
+  const order=()=>p.locator('.all-list .task-card').evaluateAll(els=>els.map(e=>e.dataset.open));
+  assert.deepEqual(await order(),['a','b','d','c'],'最早提出的在上，不按日期分组');assert.equal(await p.locator('.task-group-title').count(),0);
+  assert.match(await p.locator('[data-open=a]').innerText(),/记录 2026-11-25/);
+  await p.locator('[data-filter=done]').click();assert.deepEqual(await order(),['b']);
+  await p.locator('[data-filter=pending]').click();assert.deepEqual(await order(),['a','d','c']);
+  await chooseCategory(p,'网络');assert.deepEqual(await order(),['a','c']);assert.match(await p.locator('.all-heading').innerText(),/共 2 项 · 未完成 2 · 已完成 0/);
+  await p.locator('[data-filter=done]').click();await chooseCategory(p,'门禁');assert.deepEqual(await order(),['b']);
+  await p.locator('[data-view=week]').click();await p.reload();assert.equal(await p.locator('[data-view=all]').getAttribute('aria-selected'),'true','不记忆上次视图');assert.equal(await p.locator('.all-list .task-card').count(),4);
+ },cohort);
+ await check('全部视图新建任务记录日期默认今天，保存后仍留在全部并按提出时间排在最后',async p=>{
+  await p.locator('[data-view=day]').click();await p.locator('.date-nav [data-act=next]').click();await p.locator('.date-nav [data-act=next]').click();
+  await p.locator('[data-view=day]').click();await p.locator('#fab').click();assert.equal(await p.locator('#fRecordDate').inputValue(),'2026-12-04','日视图沿用所选日期');await p.locator('#sheetClose').click();
+  await p.locator('[data-view=all]').click();await p.locator('#fab').click();assert.equal(await p.locator('#fRecordDate').inputValue(),'2026-12-02');
+  await p.locator('#fTitle').fill('全部视图新建');await save(p);
+  assert.equal(await p.locator('[data-view=all]').getAttribute('aria-selected'),'true');assert.equal(await p.locator('.all-list .task-card').last().locator('.task-title').innerText(),'全部视图新建');
+  assert.equal((await tasks(p)).find(t=>t.title==='全部视图新建').date,'2026-12-02');
+ },[sample()]);
+ await check('同一分钟提出的任务：全部列表、统计明细与 Excel 顺序一致（创建时间 → id）',async p=>{
+  const want=['甲 先建','乙 后建','丙 无创建时间 id=k1','丁 无创建时间 id=k2'];
+  assert.deepEqual(await p.locator('.all-list .task-title').allInnerTexts(),want);
+  const pending=p.waitForEvent('download');await p.locator('[data-act=export-current]').click();const xml=readWorkbook(await fs.readFile(await(await pending).path()))['xl/worksheets/sheet1.xml'];
+  const pos=want.map(t=>xml.indexOf(t));assert.ok(pos.every(x=>x>0),'Excel 含全部 4 条');assert.deepEqual(pos.slice().sort((a,b)=>a-b),pos,'Excel 顺序与列表一致');
+  await openStats(p);await p.locator('#statsPreset').selectOption('').catch(()=>{});
+  const stats=await p.locator('.stats-details .task-title').allInnerTexts();if(stats.length)assert.deepEqual(stats.filter(t=>want.includes(t)),want.filter(t=>stats.includes(t)));
+ },[sample({id:'z9',title:'乙 后建',proposedAt:'2026-12-01T08:00',createdAt:2000}),sample({id:'k2',title:'丁 无创建时间 id=k2',proposedAt:'2026-12-01T08:00',createdAt:9000}),sample({id:'a1',title:'甲 先建',proposedAt:'2026-12-01T08:00',createdAt:1000}),sample({id:'k1',title:'丙 无创建时间 id=k1',proposedAt:'2026-12-01T08:00',createdAt:9000})]);
+ await check('横屏宽屏：FAB 移出内容列，不遮挡分类“＋ 新建”，点击分类按钮打开分类输入',async p=>{
+  await p.setViewportSize({width:900,height:400});
+  const fab=await p.locator('#fab').boundingBox(),cat=await p.locator('[data-act=new-category]').boundingBox(),shell=await p.locator('#appShell').boundingBox();
+  const hit=!(fab.x+fab.width<=cat.x||cat.x+cat.width<=fab.x||fab.y+fab.height<=cat.y||cat.y+cat.height<=fab.y);assert.equal(hit,false,'FAB 与分类新建不相交');
+  assert.ok(fab.x>=shell.x+shell.width,'FAB 在内容列右侧');assert.ok(fab.x+fab.width<=900,'FAB 在屏内');
+  let msg='';p.once('dialog',async d=>{msg=d.message();await d.dismiss();});await p.mouse.click(cat.x+cat.width/2,cat.y+cat.height/2);
+  assert.match(msg,/新建分类/);assert.equal(await p.locator('#taskSheet').isVisible(),false);
+  await p.locator('#fab').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);await p.locator('#sheetClose').click();
+  await p.setViewportSize({width:393,height:852});const f2=await p.locator('#fab').boundingBox(),s2=await p.locator('#appShell').boundingBox();
+  assert.ok(f2.x+f2.width<=s2.x+s2.width&&f2.x>=s2.x,'竖屏 FAB 仍在列内');
+ },[sample()]);
+ await check('全部视图分批显示 100 条，导出为当前状态与分类下的全部日期任务',async p=>{
+  assert.equal(await p.locator('.all-list .task-card').count(),100);await p.locator('[data-act=more-all]').click();assert.equal(await p.locator('.all-list .task-card').count(),150);assert.equal(await p.locator('[data-act=more-all]').count(),0);
+  await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.all-list .task-card').count(),75);
+  const pending=p.waitForEvent('download');await p.locator('[data-act=export-current]').click();const d=await pending;assert.match(d.suggestedFilename(),/^当前列表任务表格/);
+  const xml=readWorkbook(await fs.readFile(await d.path()))['xl/worksheets/sheet1.xml'];assert.match(xml,/共 75 条/);assert.match(xml,/批量 0/);assert.match(xml,/批量 148/);assert.doesNotMatch(xml,/批量 1</);
+ },Array.from({length:150},(_,i)=>sample({id:'n'+i,title:'批量 '+i,done:i%2===1,date:i<50?'2026-10-01':'2026-12-02',proposedAt:'2026-11-'+String(1+Math.floor(i/10)).padStart(2,'0')+'T'+String(i%10+8).padStart(2,'0')+':00'})));
+ await check('全部视图“未完成”包含往日任务（替代原跨天待办），逾期与提出时长显示准确',async p=>{
+  await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.all-list .task-card').count(),3);assert.equal(await p.locator('#statsAdvanced').count(),0);
   const card=p.locator('[data-open=a]');assert.match(await card.innerText(),/已提出 7天2小时/);assert.match(await card.innerText(),/逾期 10小时/);
   await openStats(p);await p.locator('#statsStatus').selectOption('overdue');assert.equal(await summary(p,'total'),'1');
  },cohort);
@@ -134,7 +180,7 @@ async function main(){
   await p.locator('#taskForm').evaluate(el=>{el.scrollTop=el.scrollHeight;});const lower=await p.locator('#btnSave').boundingBox();assert.ok(lower.y+lower.height<=852);
  });
  await check('切换日期、视图及回到今天清除筛选残留，月历显示完成数量',async p=>{
-  await p.locator('[data-filter=done]').click();await p.locator('.date-nav [data-act=next]').click();assert.equal(await p.locator('[data-filter=all]').getAttribute('class'),'filter-chip active');
+  await p.locator('[data-view=day]').click();await p.locator('[data-filter=done]').click();await p.locator('.date-nav [data-act=next]').click();assert.equal(await p.locator('[data-filter=all]').getAttribute('class'),'filter-chip active');
   await p.locator('[data-filter=done]').click();await p.locator('#btnToday').click();assert.equal(await p.locator('.task-card').count(),1);
   await p.locator('[data-filter=done]').click();await p.locator('[data-view=month]').click();assert.equal(await p.locator('.month-count').filter({hasText:'0/1'}).count(),1);
   await p.locator('[data-pick="2026-12-02"]').click();assert.equal(await p.locator('.task-card').count(),1);assert.equal(await p.locator('.date-picker-cue').innerText(),'▦ 选择日期');
@@ -196,7 +242,7 @@ async function main(){
   await p.locator('[data-range=month]').click();assert.equal(await summary(p,'total'),'3');await p.locator('#statsAdvanced > summary').click();await p.locator('#stats-vendor').selectOption('v:厂商甲');assert.equal(await p.locator('#statsAdvanced').getAttribute('open'),'');assert.equal(await summary(p,'total'),'1');
  },cohort);
  await check('当前列表导出精确应用记录日期、分类和完成筛选',async p=>{
-  await chooseCategory(p,'网络');await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.task-card').count(),1);
+  await p.locator('[data-view=day]').click();await chooseCategory(p,'网络');await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.task-card').count(),1);
   const pending=p.waitForEvent('download');await p.locator('[data-act=export-current]').click();const d=await pending;assert.match(d.suggestedFilename(),/^当前列表任务表格/);const xml=readWorkbook(await fs.readFile(await d.path()))['xl/worksheets/sheet1.xml'];assert.match(xml,/共 1 条/);assert.match(xml,/当前待办/);assert.doesNotMatch(xml,/昨天任务|已经完成|其他模块/);
  },[sample({title:'当前待办'}),sample({id:'b',title:'已经完成',done:true}),sample({id:'c',title:'昨天任务',date:'2026-12-01'}),sample({id:'d',title:'其他模块',category:'门禁'})]);
  await check('卡片精简描述并提供44像素勾选区，随想关联标签直接打开任务',async p=>{
@@ -335,7 +381,9 @@ async function main(){
  },[sample()]);
  await check('其它页返回先回任务首页，首页2秒内连按两次才退出，期间关过弹层重新计时',async p=>{
   for(const nav of ['ideas','stats','settings']){await p.locator('[data-nav='+nav+']').click();assert.equal(await back(p),'handled');assert.equal(await p.locator('[data-nav=tasks]').getAttribute('class'),'nav-item active');assert.equal(await p.locator('.task-card').count(),1);}
-  await p.locator('[data-act=cross-day]').click();assert.equal(await p.locator('.cross-day-list').count(),1);assert.equal(await back(p),'handled');assert.equal(await p.locator('.cross-day-list').count(),0);assert.equal(await p.locator('#viewTabs').isVisible(),true);
+  for(const view of ['day','week','month']){await p.locator('[data-view='+view+']').click();await p.locator('[data-view='+view+']').click();assert.equal(await back(p),'handled');assert.equal(await p.locator('[data-view=all]').getAttribute('aria-selected'),'true');assert.equal(await p.locator('.all-list').count(),1);assert.equal(await p.locator('#viewTabs').isVisible(),true);}
+  await p.locator('[data-view=day]').click();await p.locator('[data-filter=done]').click();await p.locator('[data-nav=settings]').click();assert.equal(await back(p),'handled');assert.equal(await p.locator('[data-view=day]').getAttribute('aria-selected'),'true','其他页先回任务页原视图');
+  assert.equal(await back(p),'handled');assert.equal(await p.locator('[data-view=all]').getAttribute('aria-selected'),'true');assert.equal(await p.locator('[data-filter=all]').getAttribute('class'),'filter-chip active','回到全部时状态筛选复位为不限');
   assert.equal(await back(p),'handled');assert.match(await p.locator('#toast').innerText(),/再返回一次退出/);
   await p.clock.fastForward(2100);assert.equal(await back(p),'handled','超过 2 秒重新计时');assert.equal(await back(p),'exit');
   assert.equal(await back(p),'handled','退出判定后计时清零');
@@ -435,7 +483,7 @@ async function main(){
   await p.locator('[data-act=manage-categories]').click();await p.locator('#choiceSearch').fill('不存在的分类');assert.equal(await p.locator('[data-choice-new]').count(),0);
  },[sample()]);
  await check('新版手机截图',async p=>{
-  const dir=path.join(__dirname,'../预览/v1.7.0');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
+  const dir=path.join(__dirname,'../预览/v1.7.1');await fs.mkdir(dir,{recursive:true});const shot=async name=>p.screenshot({animations:'disabled',path:path.join(dir,name+'.png')});
   await shot('今日分类');await p.locator('#categoryFilter').click();await shot('分类选择');await p.locator('#choiceClose').click();await p.locator('[data-act=manage-categories]').click();await shot('分类管理');await p.locator('#choiceClose').click();await p.locator('.task-title').first().click();await shot('查看编辑');await p.locator('[data-choose=vendor]').click();await shot('厂商选择');await p.locator('#choiceClose').click();await p.locator('#sheetClose').click();
   await p.locator('[data-nav=stats]').click();await shot('统计总览');await p.locator('#statsAdvanced > summary').click();await shot('跨天筛选');await p.locator('#statsGroup').selectOption('vendorAssignee');await p.locator('.group-card').scrollIntoViewIfNeeded();await shot('厂商负责人统计');
   await p.locator('[data-nav=settings]').click();await shot('设置页');await p.locator('[data-val=dark]').click();await p.locator('[data-nav=tasks]').click();await shot('深色模式');
