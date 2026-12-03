@@ -257,6 +257,7 @@ svg { display: block; }
 .danger-row { color: var(--danger); }
 .about-card { text-align: center; padding: 24px 16px; color: var(--text-3); font-size: 12px; line-height: 1.8; }
 .about-card strong { display: block; font-size: 15px; color: var(--text-2); margin: 6px 0; }
+.about-card .app-version { color: var(--text-2); font-size: 13px; margin: 0 0 16px; }
 
 /* ============ 底部导航 ============ */
 .bottom-nav {

@@ -531,6 +531,11 @@
 
   /* ---------- 设置页 ---------- */
   function renderSettings() {
+    let version = "";
+    try {
+      if (window.AndroidBackup && typeof window.AndroidBackup.getVersionName === "function")
+        version = window.AndroidBackup.getVersionName() || "";
+    } catch (e) { /* A browser preview or older Android shell may not provide a version. */ }
     const theme = settings.theme || 'system';
     const ws = weekStart();
     return '<div class="settings-group">' +
@@ -550,7 +555,8 @@
       '<button class="setting-row link-row" data-act="import"><span class="label">导入数据备份</span><span class="value">JSON ›</span></button>' +
       '<button class="setting-row danger-row" data-act="clear"><span class="label">清空全部任务</span><span class="value">›</span></button>' +
       '</div>' +
-      '<div class="about-card"><div class="logo">✓</div><strong>每日任务</strong><br>' +
+      '<div class="about-card"><div class="logo">✓</div><strong>每日任务</strong>' +
+      (version ? '<div class="app-version">版本 v' + escapeHtml(version) + '</div>' : '<br>') +
       '卸载会删除本地数据，请定期导出备份。</div>';
   }
 
