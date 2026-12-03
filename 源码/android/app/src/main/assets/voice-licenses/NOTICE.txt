@@ -3,10 +3,10 @@ Offline voice components and source attribution
 sherpa-onnx 2.0.3 — k2-fsa — Apache License 2.0
 https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3
 
-FireRedASR2 CTC — FireRedTeam — Apache License 2.0
-https://huggingface.co/FireRedTeam/FireRedASR2-AED
+FireRedASR2 AED — FireRedTeam — Apache License 2.0
+https://huggingface.co/FireRedTeam/FireRedASR2-AED/tree/2304afed56eacfee6256dee5937ed22ffa0b64ec
 ONNX conversion and int8 quantization by sherpa-onnx
-https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tree/423be1acfdc5d8aaa5a485fb6263fe4ea8570b06
+https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26/tree/374cff185e952c40fcf2f6da972a3b6cf340608d
 
 pyannote segmentation-3.0 — Copyright (c) 2022 CNRS — MIT License
 https://huggingface.co/pyannote/segmentation-3.0

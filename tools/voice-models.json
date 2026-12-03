@@ -19,15 +19,21 @@
     "asset": "speaker.onnx"
   },
   {
-    "name": "candidates/firered/model.int8.onnx",
-    "asset": "model.int8.onnx",
-    "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/resolve/423be1acfdc5d8aaa5a485fb6263fe4ea8570b06/model.int8.onnx",
-    "sha256": "ca3dbabd82170110cc0b343c2890866d449984bc9cd92b9a18371ff80a81bb99"
+    "name": "candidates/firered-aed/decoder.int8.onnx",
+    "asset": "decoder.int8.onnx",
+    "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26/resolve/374cff185e952c40fcf2f6da972a3b6cf340608d/decoder.int8.onnx",
+    "sha256": "b840ce7196ae4a14d05ae84bbf56082b6b61ccec5610fda907dddbcea37354ff"
   },
   {
-    "name": "candidates/firered/tokens.txt",
+    "name": "candidates/firered-aed/encoder.int8.onnx",
+    "asset": "encoder.int8.onnx",
+    "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26/resolve/374cff185e952c40fcf2f6da972a3b6cf340608d/encoder.int8.onnx",
+    "sha256": "54048d66b6e8f3c80ea7ce95efe794587b0fd81d7271651d0decd3803852ae82"
+  },
+  {
+    "name": "candidates/firered-aed/tokens.txt",
     "asset": "tokens.txt",
-    "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/resolve/423be1acfdc5d8aaa5a485fb6263fe4ea8570b06/tokens.txt",
+    "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26/resolve/374cff185e952c40fcf2f6da972a3b6cf340608d/tokens.txt",
     "sha256": "1bc613de2112d257e61a349c3e72d1b1a9cf19c33d3ca954197ad2171e5ea07b"
   }
 ]

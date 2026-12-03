@@ -4,14 +4,14 @@
 
 ## 下载与独立安装
 
-- [语音版 v1.7.6 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.6)
-- 本地安装包为 `exe/语音-v1.7.6.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.6，versionCode 14。使用原签名，可覆盖安装正式语音版。
+- [语音版 v1.7.7 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.7)
+- 本地安装包为 `exe/语音-v1.7.7.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.7，versionCode 15。使用原签名，可覆盖安装正式语音版。
 - 支持 Android 7.0 及以上的 arm64-v8a 手机和 x86_64 模拟器，录音、模型推理和导出均在本机完成。
 
 ## 语音处理
 
-本版使用 FireRedASR2-CTC、pyannote segmentation-3.0 及 CAM++。完整模型清单和校验值在 `tools/voice-models.json` 中。
+本版使用 FireRedASR2 AED、pyannote segmentation-3.0 及 CAM++。完整模型清单和校验值在 `tools/voice-models.json` 中。
 
 ## 离线语音
 
@@ -140,3 +140,5 @@ Android 14 模拟器断网覆盖升级 v1.7.2 → v1.7.3，原 13 条任务、2 
 未在小米 13 / MIUI / HyperOS 实体机测试；已使用 Android 14 模拟器验证。参考项目为 [Super Productivity](https://github.com/super-productivity/super-productivity)、[tududi](https://github.com/chrisvel/tududi)，当前交互已按实际使用要求简化。
 
 本轮三段录音的逐模型成绩、正式包复测和升级验证见 [v1.7.6 模型对比报告](https://github.com/weiliang-muxue/daiban-android/blob/main/测试报告/v1.7.6-离线语音模型对比.md)。
+
+本轮六段录音的逐模型成绩、正式包复测和升级验证见 [v1.7.7 模型对比报告](https://github.com/weiliang-muxue/daiban-android/blob/main/测试报告/v1.7.7-离线语音模型对比.md)。

@@ -84,9 +84,10 @@ final class VoiceEngine {
         }
         JSONArray result = new JSONArray();
         if (turns.isEmpty()) return result;
-        p.update("正在加载本机 FireRedASR2 CTC 模型…");
+        p.update("正在加载本机 FireRedASR2 AED 模型…");
         OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
-        rc.getModelConfig().getFireRedAsrCtc().setModel("voice-models/model.int8.onnx");
+        rc.getModelConfig().getFireRedAsr().setEncoder("voice-models/encoder.int8.onnx");
+        rc.getModelConfig().getFireRedAsr().setDecoder("voice-models/decoder.int8.onnx");
         rc.getModelConfig().setTokens("voice-models/tokens.txt");
         rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);
