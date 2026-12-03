@@ -1,4 +1,4 @@
-param([switch]$SkipLint)
+﻿param([switch]$SkipLint)
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 $sdk = Join-Path $projectRoot 'build-tools\android-sdk'
@@ -25,9 +25,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed' }
     $outputDir = Join-Path $projectRoot 'exe'
     New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-    $apk = Join-Path $outputDir '每日任务-v1.7.4.apk'
+    $metadata = Get-Content -Raw -Encoding UTF8 'app/build/outputs/apk/release/output-metadata.json' | ConvertFrom-Json
+    $versionName = $metadata.elements[0].versionName
+    if ($versionName -notmatch '^\d+\.\d+\.\d+$') { throw 'Missing Android versionName in release metadata.' }
+    $apkName = "每日任务-v$versionName.apk"
+    $apk = Join-Path $outputDir $apkName
     Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
     $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-    [IO.File]::WriteAllText((Join-Path $outputDir 'SHA256SUMS.txt'), "$hash  每日任务-v1.7.4.apk`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $outputDir 'SHA256SUMS.txt'), "$hash  $apkName`n", [Text.UTF8Encoding]::new($false))
     Write-Output "APK: $apk"
 } finally { Pop-Location }

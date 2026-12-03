@@ -4,11 +4,21 @@
 
 ## 下载
 
-- [普通版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.4)
-- [独立离线语音版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.4)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
-- 本地：`exe/每日任务-v1.7.4.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
-- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `12`。请覆盖安装以保留数据，升级验证结果见本轮测试报告。普通版不申请权限，没有 INTERNET 权限。
+- [普通版 v1.7.6 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.6)
+- [独立离线语音版 v1.7.6 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.6)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
+- 本地：`exe/每日任务-v1.7.6.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
+- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `14`。请覆盖安装以保留数据，升级验证结果见本轮测试报告。普通版不申请权限，没有 INTERNET 权限。
 - 卸载会删除本地数据，请定期导出备份。
+
+## v1.7.6 更新
+
+普通版与离线录音版同步升级为 v1.7.6（versionCode 14）。每次发版时，即使只有录音引擎调整，也要重新构建两个安装包，并使用以下命令核对签名、应用身份和版本。同步推送两个正式标签后，GitHub Actions 会再次比较两个标签中的 Android 版本。
+
+```text
+python tools/verify-release-pair.py apks --build-tools <Android-build-tools目录> --version 1.7.6 <普通版.apk> <语音版.apk>
+```
+
+本轮三段录音的逐模型成绩、正式包复测和升级验证见 [v1.7.6 模型对比报告](测试报告/v1.7.6-离线语音模型对比.md)。
 
 ## v1.7.4 更新
 
