@@ -29,9 +29,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed' }
     $outputDir = Join-Path $toolRoot 'exe'
     New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-    $apk = Join-Path $outputDir '语音-v1.7.2.apk'
+    $apk = Join-Path $outputDir '语音-v1.7.3.apk'
     Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
     $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-    [IO.File]::WriteAllText((Join-Path $outputDir 'VOICE-SHA256SUMS.txt'), "$hash  语音-v1.7.2.apk`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $outputDir 'VOICE-SHA256SUMS.txt'), "$hash  语音-v1.7.3.apk`n", [Text.UTF8Encoding]::new($false))
     Write-Output "APK: $apk"
 } finally { Pop-Location }

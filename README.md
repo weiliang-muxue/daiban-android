@@ -4,18 +4,18 @@
 
 ## 下载与独立安装
 
-- [语音版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.2)
-- [普通版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.2)
-- 本地交付：项目根目录 `exe/语音-v1.7.2.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 语音包名 `com.tiandy.daiban.voice`，versionCode 10；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
+- [语音版 v1.7.3 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.3)
+- [普通版 v1.7.3 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.3)
+- 本地交付：项目根目录 `exe/语音-v1.7.3.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 语音包名 `com.tiandy.daiban.voice`，versionCode 11；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
 - 支持 Android 7.0+ 的 arm64-v8a 手机（含小米 13）及 x86_64 模拟器。没有 INTERNET 权限，仅使用录音权限；导入本机音频不需要麦克风权限。
-- 本分支 `feature/offline-voice` 以普通版 v1.7.2 为基础，未合并到 main。
+- 本分支 `feature/offline-voice` 同步普通版 v1.7.3 的基础任务功能，未合并到 main。
 
-## v1.7.2 更新
+## v1.7.3 更新
 
-- 横屏宽屏页面两侧留白跟随浅色 / 深色主题，避免深色模式下内容外侧仍呈浅色；分类“新建”和新增任务按钮保留分开布局。
-- 转写后清除仅有标点的片段，并按下述中英文范围清理日韩短片段。修正初次候选对 `〇`、西里尔 / 希腊 / 阿拉伯字母等内容的误删；保留合法字母和数字。
-- 两版版本号更新为 v1.7.2 / versionCode 10；识别模型和分人算法本轮未升级。
+- 同步横屏键盘紧凑任务表单：保存按钮移到顶部，保留标题输入区域。
+- 自动分人时，小分组合并门槛由固定 5 秒改为 `max(5 秒, 全部发言总时长 × 5%)`。全部发言总时长按原始分段累加，重叠发言分别计入；指定人数时不经过这一步。
+- 两版版本号更新为 v1.7.3 / versionCode 11。语音模型、原生识别库和转写清理规则保持不变；不把这次参数调整描述为文字准确率提升。
 
 ## 离线语音
 
@@ -34,6 +34,8 @@
 记录名称和姓名支持单行横向滚动，左右保留输入边距；保存或取消前，系统主题变化不会丢失编辑草稿。识别限制仍包括远场、噪声、短句及同时说话导致的错字、漏字或分人错误，需要人工核对。
 
 ## 已知限制
+
+会议录音可能多分出 1 人，也可能估少；知道人数时可直接指定。按 5% 占比合并仅减少部分过度拆分，不能保证所有会议都得到正确人数。
 
 转写清理面向中文 / 英文：短于 2 秒的纯日文 / 韩文短回复，以及中文 / 英文句首的日韩短片段，会被当作误识别去掉。
 
@@ -129,11 +131,11 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-语音版本轮完整执行 **32 项核心 / Excel 测试 + 67 项界面 / 操作测试，共 99 项通过**。随后仅修正原生转写清理，网页、测试和依赖输入不变，复用该次完整网页测试结果；重新执行签名 Release 构建和 Lint，并核对版本、权限、签名及包内资产。修正版另以 JDK 17 执行原清理方法的 **40 个边界用例，全部符合明确规则**；这属于文本清理语义测试，不代替真实音频识别。
+语音版本轮完整执行 **32 项核心 / Excel 测试 + 68 项界面 / 操作测试，共 100 项通过**；签名 Release 构建和 Lint 通过，Lint 0 issue。已核对版本、权限、签名、包内资产和模型一致性。
 
-Android 14 模拟器已重新验证从已发布 v1.7.1 升级至修正版，19 个用户文件、6 条旧语音记录及任务 / 随想 / 设置均保留。最终包断网导入一段 180 秒中文会议音频，实际 39 段与旧 43 段经清理后的结果逐段一致，36 段中文内容保留；这不是文字准确率评测。另验证近静音录音处理、重命名、录音中主题延后、结束后切色及返回退出。详细验证范围见 [v1.7.2 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.2-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。
+Android 14 模拟器断网覆盖升级 v1.7.2 → v1.7.3，原 13 条任务、2 条随想、设置及语音记录保留。横屏真实键盘下浅色 / 深色的新建与编辑共 4 个场景均验证控件完整、操作不重叠且保存落盘。180 秒会议片段实测：ali05 自动 60 段 / 4 人，ali02 自动 39 段 / 5 人、编号连续；ali02 指定 4 人为 39 段，全部分段字段与本轮 1.7.2 对照一致。另验证任务完成、删除、14 条实际 Excel 导出、主题切换及返回退出。
 
-语音长名称保持单行横向滚动和左右输入边距；本轮改动为识别后的文本清理，模型与说话人聚类算法未升级。历史多人语音 DER 衡量说话人时间归属错误，不是文字准确率；本版本没有新的真实会议 CER/WER 结论。噪声、远场与同时发言仍需人工核对。
+详细验证范围见 [v1.7.3 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.3-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。自动分人的 PC 评测用于选择参数，设备实测另行核对，不将 PC 指标冒称手机结果。DER 衡量说话人时间归属错误，不是文字准确率；本版本没有新的真实会议 CER/WER 结论。
 
 持续集成执行测试、Android 编译与 Lint，运行结果可在 [GitHub Actions](https://github.com/weiliang-muxue/daiban-android/actions/workflows/verify.yml?query=branch%3Afeature%2Foffline-voice) 查询。
 

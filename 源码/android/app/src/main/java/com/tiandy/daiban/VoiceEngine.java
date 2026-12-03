@@ -28,6 +28,8 @@ final class VoiceEngine {
     /** 自动判断人数时的聚类阈值与小簇并入阈值（秒）。 */
     static final float AUTO_THRESHOLD = 0.65f;
     static final double MIN_CLUSTER_SECONDS = 5, CENTROID_MAX_SECONDS = 20;
+    /** 小簇门槛按占比：max(MIN_CLUSTER_SECONDS, 比例 × 全部发言总时长)。C-010 评测取 0.05。 */
+    static final double MIN_CLUSTER_RATIO = 0.05;
     static void check(Progress p) { if (p.cancelled()) throw new CancellationException(); }
     // sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer;, which is not emitted
     // by a Java lambda implementing Kotlin's generic Function3 interface.
@@ -152,7 +154,7 @@ final class VoiceEngine {
         java.util.regex.Pattern.compile("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}]");
 
     /**
-     * 自动判断人数时，把总时长不足 MIN_CLUSTER_SECONDS 的簇逐个并入声纹中心最相近的簇；
+     * 自动判断人数时，把总时长不足 max(MIN_CLUSTER_SECONDS, MIN_CLUSTER_RATIO×发言总时长) 的簇逐个并入声纹中心最相近的簇；
      * 算不出声纹（太短 / 全在重叠中）时并入时间上最近的发言人。segs 的第 3 项为簇编号，原地修改。
      */
     static void mergeSmallClusters(AssetManager assets, float[] x, List<double[]> segs, Progress p) {
@@ -160,13 +162,15 @@ final class VoiceEngine {
         java.util.TreeSet<Integer> keys = new java.util.TreeSet<>();
         for (double[] s : segs) keys.add((int) s[2]);
         if (keys.size() < 2) return;
+        double speech = 0; for (double[] s : segs) speech += s[1] - s[0];
+        double minSeconds = Math.max(MIN_CLUSTER_SECONDS, MIN_CLUSTER_RATIO * speech);
         SpeakerEmbeddingExtractor ex = new SpeakerEmbeddingExtractor(assets, new SpeakerEmbeddingExtractorConfig("voice-models/speaker.onnx", threads(), false, "cpu"));
         try {
             for (int k : keys) cen.put(k, centroid(ex, x, segs, k));
             while (cen.size() > 1) {
                 check(p);
                 int small = -1; double minDur = Double.MAX_VALUE;
-                for (int k : cen.keySet()) { double d = duration(segs, k); if (d < MIN_CLUSTER_SECONDS && d < minDur) { minDur = d; small = k; } }
+                for (int k : cen.keySet()) { double d = duration(segs, k); if (d < minSeconds && d < minDur) { minDur = d; small = k; } }
                 if (small < 0) break;
                 float[] c = cen.get(small);
                 int keep = -1; double best = -2;
