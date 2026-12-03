@@ -1,5 +1,6 @@
 package com.tiandy.daiban;
 
+import android.content.Context;
 import android.content.res.AssetManager;
 import com.k2fsa.sherpa.onnx.*;
 import java.util.ArrayList;
@@ -44,7 +45,8 @@ final class VoiceEngine {
     }
     private static int threads() { return Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)); }
 
-    static JSONArray transcribe(AssetManager assets, float[] samples, int speakers, Progress p) throws Exception {
+    static JSONArray transcribe(Context context, float[] samples, int speakers, Progress p) throws Exception {
+        AssetManager assets = context.getAssets();
         check(p);
         p.update("正在加载本机发言人模型…");
         OfflineSpeakerDiarizationConfig dc = new OfflineSpeakerDiarizationConfig();
@@ -92,7 +94,7 @@ final class VoiceEngine {
         rc.getModelConfig().setTokens("voice-models/tokens.txt");
         rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);
-        try {
+        try (VoxLock isolation = new VoxLock(context, samples, segs, ids, threads())) {
             for (int i = 0; i < turns.size(); i++) {
                 double[] turn = turns.get(i);
                 for (double start = turn[0]; start < turn[1]; start += 25) {
@@ -101,20 +103,24 @@ final class VoiceEngine {
                     p.update("正在转写第 " + (i + 1) + "/" + turns.size() + " 段");
                     int a = Math.max(0, (int)((start - .08) * RATE));
                     int b = Math.min(samples.length, (int)((end + .08) * RATE));
+                    int speaker = (int)turn[2];
+                    int first = Math.max(a, (int)(start * RATE));
+                    int last = Math.min(b, (int)(end * RATE));
+                    boolean overlap = isolation.hasOverlap(speaker, first, last);
+                    float[] chunk = Arrays.copyOfRange(samples, a, b);
+                    boolean applied = isolation.apply(speaker, first, last, a, chunk, p);
                     OfflineStream stream = recognizer.createStream();
                     String text;
                     try {
-                        stream.acceptWaveform(Arrays.copyOfRange(samples, a, b), RATE);
+                        stream.acceptWaveform(chunk, RATE);
                         recognizer.decode(stream);
                         text = recognizer.getResult(stream).getText().trim();
                     } finally { stream.release(); }
                     check(p);
                     text = cleanText(text, end - start);
                     if (text == null) continue;
-                    boolean overlap = false;
-                    for (double[] other : turns) if (other != turn && other[2] != turn[2] && Math.min(end, other[1]) - Math.max(start, other[0]) > .1) { overlap = true; break; }
                     JSONObject row = new JSONObject().put("start", start).put("end", end).put("speaker", (int)turn[2])
-                        .put("text", text).put("overlap", overlap);
+                        .put("text", text).put("overlap", overlap).put("voxlockApplied", applied);
                     result.put(row); p.segment(row);
                 }
             }

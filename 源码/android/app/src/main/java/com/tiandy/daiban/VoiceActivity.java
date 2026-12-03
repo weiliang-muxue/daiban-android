@@ -57,7 +57,7 @@ public class VoiceActivity extends Activity {
         // 全面屏：系统栏与页面同色，规则与 MainActivity 一致（浅色用深色图标 / 按键，API 24–25 浅色时导航栏用黑色）；窗口背景同页面色，打开时不闪白
         MainActivity.applySystemBars(getWindow(),dark,bg);getWindow().setBackgroundDrawable(new ColorDrawable(bg));
         page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(10),dp(16),0);page.setBackgroundColor(bg);setContentView(page);
-        LinearLayout bar=row();bar.addView(button("‹ 返回",v->onBackPressed()));TextView title=label("离线语音",21);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(button("说明",v->help()));page.addView(bar);
+        LinearLayout bar=row();bar.addView(button("‹ 返回",v->onBackPressed()));TextView title=label("VoxLock 离线语音",21);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(button("说明",v->help()));page.addView(bar);
         hint=label("录音 / 导入 → 区分发言人 → 转写",14);page.addView(hint);
         // 说明文字占剩余宽度并可换行，大字体 / 窄屏时人数选择框仍完整显示
         LinearLayout count=row();count.addView(label("发言人数（知道人数就选，区分更准）",14),new LinearLayout.LayoutParams(0,-2,1));speakerCount=new Spinner(this);speakerCount.setPopupBackgroundDrawable(new ColorDrawable(card));speakerCount.setBackgroundTintList(ColorStateList.valueOf(muted));
@@ -116,7 +116,7 @@ public class VoiceActivity extends Activity {
             for(int id:speakers)content.addView(button(VoiceStore.speaker(selected,id)+" · 重命名",v->rename(id)));
             for(int i=0;i<segs.length();i++){
                 final int index=i;JSONObject s=segs.getJSONObject(i);LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));item.setBackgroundColor(card);
-                item.addView(label(VoiceStore.time(s.optDouble("start"))+"–"+VoiceStore.time(s.optDouble("end"))+"  "+VoiceStore.speaker(selected,s.optInt("speaker",1))+(s.optBoolean("overlap")?" · 重叠待核对":""),13));
+                item.addView(label(VoiceStore.time(s.optDouble("start"))+"–"+VoiceStore.time(s.optDouble("end"))+"  "+VoiceStore.speaker(selected,s.optInt("speaker",1))+(s.optBoolean("voxlockApplied")?" · 已提取人声，待核对":s.optBoolean("overlap")?" · 重叠待核对":""),13));
                 item.addView(label(s.optString("text").isEmpty()?"（未识别出文字，点此补充）":s.optString("text"),16));item.setOnClickListener(v->editSegment(index));item.setContentDescription("编辑第 "+(i+1)+" 段");item.setFocusable(true);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);content.addView(item,lp);
             }
@@ -156,7 +156,7 @@ public class VoiceActivity extends Activity {
     private VoiceEngine.Progress progress(JSONObject r){return new VoiceEngine.Progress(){public void update(String s){if(!cancelled)setStatus(s);}public boolean cancelled(){return cancelled;}public void segment(JSONObject s)throws Exception{r.getJSONArray("segments").put(s);store.save(r);}};}
     private void process(JSONObject r){if(busy||recording||isFinishing()||isDestroyed())return;try{if(!store.file(r,".pcm").exists()){toast("此记录没有原音频");return;}}catch(Exception e){fail(e);return;}if(!ENGINE_RUNNING.compareAndSet(false,true)){toast("上一段分析正在结束，请稍后再试");return;}stopPlayer();final int people=speakerCount.getSelectedItemPosition();cancelled=false;working="转写";setBusy(true);worker.execute(()->{try{
         r.put("segments",new JSONArray()).put("speakers",new JSONObject()).put("status","转写中（中断后可重试）");store.save(r);
-        float[] samples=VoiceAudio.read(store.file(r,".pcm"));JSONArray result=VoiceEngine.transcribe(getAssets(),samples,people,progress(r));
+        float[] samples=VoiceAudio.read(store.file(r,".pcm"));JSONArray result=VoiceEngine.transcribe(getApplicationContext(),samples,people,progress(r));
         r.put("segments",result).put("status",result.length()==0?"未检测到可转写的说话声":"已转写");store.save(r);Set<Integer> found=new HashSet<>();for(int i=0;i<result.length();i++)found.add(result.getJSONObject(i).optInt("speaker",1));setStatus(result.length()==0?"未检测到说话声，请检查音量或换一段录音。":people==0&&found.size()>=5?"自动区分出 "+found.size()+" 位发言人，可能偏多：在“发言人数”选实际人数后点“重新转写”会更准。":"转写已保存，可核对发言人和文字。");
     }catch(Throwable e){try{r.put("status",e instanceof CancellationException?"已取消，可重新转写":"转写未完成，可重试");store.save(r);}catch(Exception ignored){}fail(e);}finally{ENGINE_RUNNING.set(false);setBusy(false);}});}
     private void requestRecord(){if(busy||picking)return;stopPlayer();if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}startRecording();}
@@ -173,7 +173,7 @@ public class VoiceActivity extends Activity {
     private void stopRecording(){recording=false;if(recorder!=null)try{recorder.stop();}catch(Exception ignored){}record.setEnabled(false);handler.postDelayed(()->{if(!busy&&!recording&&!isDestroyed())record.setEnabled(true);},300);setStatus("录音已停止，正在保存…");}
     private void play(){try{if(player!=null){stopPlayer();return;}File pcm=store.file(selected,".pcm");if(!pcm.exists()){toast("此记录没有原音频");return;}File wav=VoiceAudio.wav(pcm,new File(getCacheDir(),"voice-play.wav"));player=new MediaPlayer();player.setDataSource(wav.getAbsolutePath());player.setOnCompletionListener(p->stopPlayer());player.prepare();player.start();toast("正在播放，再点一次停止");}catch(Exception e){stopPlayer();fail(e);}}
     private void stopPlayer(){if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}}
-    private void help(){StringBuilder text=new StringBuilder("录音和模型均在本机处理，无联网权限。单段最长 10 分钟；支持系统可解码的 WAV / MP3 / M4A 等音频。\n\n自动区分的是本段录音中的声音，不会识别真实身份。可选已知人数，并修改姓名、段落与发言人。多人同时说话、噪声和短句可能错分或漏字；重叠段落需人工核对。\n\n切到后台会停止录音并保留音频。任务备份与语音文字备份独立；语音导出菜单提供 TXT、JSON 和 WAV。\n\n模型与作者：SenseVoiceSmall（FunAudioLLM / 阿里巴巴）；CAM++（3D-Speaker / 阿里巴巴）；pyannote segmentation-3.0；sherpa-onnx（k2-fsa）；ONNX Runtime（Microsoft）。\n\n");
+    private void help(){StringBuilder text=new StringBuilder("录音和模型均在本机处理，无联网权限。单段最长 10 分钟；支持系统可解码的 WAV / MP3 / M4A 等音频。\n\n自动区分的是本段录音中的声音，不会识别真实身份。可选已知人数，并修改姓名、段落与发言人。多人同时说话、噪声和短句可能错分或漏字；重叠段落需人工核对。\n\n切到后台会停止录音并保留音频。任务备份与语音文字备份独立；语音导出菜单提供 TXT、JSON 和 WAV。\n\n如有重叠发言，VoxLock 从同一录音中取至少三秒的独讲样本，提取该人的声音后转写；缺少参考样本时使用原音。\n\n模型与作者：VoxLock（Arbaz Siddiqui，基于 REAL-TSE）；SenseVoiceSmall（FunAudioLLM / 阿里巴巴）；CAM++（3D-Speaker / 阿里巴巴）；pyannote segmentation-3.0；sherpa-onnx（k2-fsa）；ONNX Runtime（Microsoft）。\n\n");
         try{for(String name:getAssets().list("voice-licenses")){text.append('\n').append(name).append('\n');try(InputStream in=getAssets().open("voice-licenses/"+name);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);text.append(out.toString("UTF-8")).append('\n');}}}catch(Exception ignored){}
         ScrollView scroll=new ScrollView(this);TextView t=label(text.toString(),14);t.setPadding(dp(20),0,dp(20),0);scroll.addView(t);new AlertDialog.Builder(this).setTitle("离线语音使用说明").setView(scroll).setPositiveButton("知道了",null).show();}
     @Override public void onBackPressed(){if(selected!=null&&!busy&&!recording){stopPlayer();selected=null;render();return;}

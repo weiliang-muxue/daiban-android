@@ -25,5 +25,14 @@
     "name": "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
     "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
+  },
+  {
+    "name": "sherpa-onnx-voxlock-int8.tar.bz2",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/sherpa-onnx-voxlock-int8.tar.bz2",
+    "sha256": "bcb947f9e8676d3e963f6048b0088505c84f0843bfdc88cb26dde3264d81570b",
+    "files": {
+      "sherpa-onnx-voxlock-int8/enroll.onnx": "voxlock-enroll.onnx",
+      "sherpa-onnx-voxlock-int8/chunk_int8.onnx": "voxlock-chunk.onnx"
+    }
   }
 ]

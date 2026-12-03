@@ -1,7 +1,7 @@
 name: Verify Android app
 on:
   push:
-    branches: [main, feature/offline-voice]
+    branches: [feature/offline-voice-voxlock]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -42,4 +42,3 @@ jobs:
           path: |
             测试报告/ui-results.json
             源码/android/app/build/reports/
-            源码/android/app/build/outputs/apk/debug/

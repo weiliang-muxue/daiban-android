@@ -112,13 +112,16 @@ final class VoiceAudio {
             extractor.release();
         }
     }
+    static void wavHeader(ByteBuffer h, int size) {
+        h.put(new byte[]{'R','I','F','F'}).putInt(size + 36).put(new byte[]{'W','A','V','E','f','m','t',' '})
+                .putInt(16).putShort((short)1).putShort((short)1).putInt(16000).putInt(32000).putShort((short)2).putShort((short)16)
+                .put(new byte[]{'d','a','t','a'}).putInt(size);
+    }
     static File wav(File pcm, File target) throws IOException {
         int size = (int)pcm.length();
         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(target)); InputStream in = new FileInputStream(pcm)) {
             ByteBuffer h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
-            h.put(new byte[]{'R','I','F','F'}).putInt(size + 36).put(new byte[]{'W','A','V','E','f','m','t',' '})
-                .putInt(16).putShort((short)1).putShort((short)1).putInt(16000).putInt(32000).putShort((short)2).putShort((short)16)
-                .put(new byte[]{'d','a','t','a'}).putInt(size);
+            wavHeader(h, size);
             out.write(h.array()); byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
         }
         return target;
