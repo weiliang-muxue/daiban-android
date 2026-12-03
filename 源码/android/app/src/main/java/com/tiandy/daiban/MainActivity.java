@@ -171,6 +171,14 @@ public class MainActivity extends Activity {
         });
     }
     public final class BackupBridge {
+        /** Read the installed APK version so the settings page cannot drift from the package. */
+        @JavascriptInterface public String getVersionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                return "";
+            }
+        }
         @JavascriptInterface public void exportBackup(String filename, String json) {
             if (json == null || json.getBytes(StandardCharsets.UTF_8).length > LIMIT) {
                 notifyResult("备份过大，不能超过 5 MB"); return;

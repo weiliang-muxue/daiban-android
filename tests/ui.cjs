@@ -171,9 +171,9 @@ async function main(){
   await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError');};});let dialogs=0;p.on('dialog',async d=>{assert.match(d.message(),/保存失败/);dialogs++;await d.accept();});
   await p.locator('[data-toggle=a]').click();assert.equal((await tasks(p))[0].done,false);await deleteBySwipe(p);assert.equal((await tasks(p)).length,1);assert.equal(await p.locator('#undoBar').isHidden(),true);assert.equal(dialogs,2);
  },[sample()]);
- await check('设置说明只留最后一句，日周月与深色及小屏布局正常',async p=>{
+ await check('设置显示安装包版本并保留备份提醒，日周月与深色及小屏布局正常',async p=>{
   await p.locator('[data-view=week]').click();assert.equal(await p.locator('.day-cell').count(),7);await p.locator('[data-view=month]').click();assert.equal(await p.locator('.month-day').count(),42);
-  await p.locator('[data-nav=settings]').click();const about=await p.locator('.about-card').innerText();assert.match(about,/卸载会删除本地数据，请定期导出备份。/);assert.doesNotMatch(about,/版本|离线使用|时间仅用于/);
+  await p.evaluate(()=>{window.AndroidBackup={getVersionName:()=> '9.8.7'};});await p.locator('[data-nav=settings]').click();const about=await p.locator('.about-card').innerText();assert.match(about,/卸载会删除本地数据，请定期导出备份。/);assert.equal(await p.locator('.app-version').innerText(),'版本 v9.8.7');assert.doesNotMatch(about,/离线使用|时间仅用于/);
   await p.locator('[data-val=dark]').click();await openStats(p);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.locator('[data-nav=tasks]').click();await p.locator('[data-view=day]').click();await p.locator('#fab').click();assert.ok(await p.evaluate(()=>document.getElementById('taskSheet').scrollWidth<=innerWidth));
  },cohort,320);
