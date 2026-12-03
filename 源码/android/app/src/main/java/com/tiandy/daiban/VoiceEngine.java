@@ -84,12 +84,13 @@ final class VoiceEngine {
         }
         JSONArray result = new JSONArray();
         if (turns.isEmpty()) return result;
-        p.update("正在加载本机文字识别模型…");
+        p.update("正在加载本机 Fun-ASR-Nano 模型…");
         OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
-        rc.getModelConfig().getSenseVoice().setModel("voice-models/asr.onnx");
-        rc.getModelConfig().getSenseVoice().setLanguage("auto");
-        rc.getModelConfig().getSenseVoice().setUseInverseTextNormalization(true);
-        rc.getModelConfig().setTokens("voice-models/tokens.txt");
+        OfflineFunAsrNanoModelConfig nano = rc.getModelConfig().getFunasrNano();
+        nano.setEncoderAdaptor("voice-models/encoder_adaptor.int8.onnx");
+        nano.setLlm("voice-models/llm.int8.onnx");
+        nano.setEmbedding("voice-models/embedding.int8.onnx");
+        nano.setTokenizer("voice-models/Qwen3-0.6B");
         rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);
         try {

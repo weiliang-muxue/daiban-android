@@ -1,17 +1,21 @@
-# 每日任务 · 独立离线语音版
+# 每日任务 · Fun-ASR-Nano 离线语音版
 
 中文离线任务记录应用。按分类整理任务，记录厂商、负责人和期望完成日期，按任意日期范围汇总，并支持 Excel 导出与独立随想。
 
 ## 下载与独立安装
 
-- [语音版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.4)
+- [Fun-ASR-Nano v1.7.5 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-funasr-nano-v1.7.5)
 - [普通版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.4)
-- 本地交付：项目根目录 `exe/语音-v1.7.4.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 语音包名 `com.tiandy.daiban.voice`，versionCode 12；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
+- 本地交付：项目根目录 `exe/语音-Fun-ASR-Nano-v1.7.5.apk`，校验值见 `exe/VOICE-NANO-SHA256SUMS.txt`。
+- 语音包名 `com.tiandy.daiban.voice.nano`，versionCode 13。应用名“语音·Fun-ASR-Nano”，可与普通版、原语音版及 VoxLock 版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
 - 支持 Android 7.0+ 的 arm64-v8a 手机（含小米 13）及 x86_64 模拟器。没有 INTERNET 权限，仅使用录音权限；导入本机音频不需要麦克风权限。
-- 本分支 `feature/offline-voice` 同步普通版 v1.7.4 的基础任务功能，未合并到 main。
+- 本分支 `feature/offline-voice-funasr-nano` 从语音版 v1.7.4 分出。
 
-## v1.7.4 更新
+## v1.7.5 更新
+
+本机使用 Fun-ASR-Nano-2512 的 int8 ONNX 模型转写，沿用已有发言人分段。三份模型权重合计约 948 MiB，量化模型和分词器均内嵌在 APK 中。初次加载及每次识别所需时间、内存取决于设备。
+
+## v1.7.4 更新（历史）
 
 - 设置页在“每日任务”名称下显示版本号，直接读取已安装 APK 的版本信息，随安装版本自动更新。
 - 版本更新为 v1.7.4 / versionCode 12；同步普通版的版本显示，语音识别、分人算法、模型及转写清理规则保持不变。
@@ -48,7 +52,7 @@
 
 ## 内置模型与许可
 
-引擎 sherpa-onnx 2.0.3（Apache-2.0），CPU 推理。SenseVoiceSmall 2024-07-17 int8（FunAudioLLM / 阿里巴巴，FunASR 模型协议）、pyannote segmentation-3.0（CNRS，MIT）、CAM++ 中英文高级模型（3D-Speaker / 阿里巴巴，Apache-2.0）。同时包含 ONNX Runtime（Microsoft，MIT）和 Kotlin 标准库（JetBrains，Apache-2.0）。完整许可和归属在 `源码/android/app/src/main/assets/voice-licenses`，安装后可在语音页“说明”中查看。
+引擎 sherpa-onnx 2.0.3（Apache-2.0），CPU 推理。Fun-ASR-Nano-2512 int8（FunAudioLLM / 阿里巴巴，Apache-2.0）、pyannote segmentation-3.0（CNRS，MIT）、CAM++ 中英文高级模型（3D-Speaker / 阿里巴巴，Apache-2.0）。同时包含 ONNX Runtime（Microsoft，MIT）和 Kotlin 标准库（JetBrains，Apache-2.0）。完整许可和归属在 `源码/android/app/src/main/assets/voice-licenses`，安装后可在语音页“说明”中查看。
 
 模型与 AAR 下载地址、版本及 SHA-256 固定在 `tools/voice-models.json`。运行 `python tools/prepare_voice.py` 在构建电脑下载并校验；APK 本身没有下载代码。模型原始二进制不提交 Git，发布 APK 已包含全部模型。随后用 JDK 17、SDK 34 构建，或本机运行 `build.ps1`。本地工作树可复用上层的构建工具与私有签名。研究用的 voice-eval 评测脚本不属于 APK 构建依赖，本次发布不包含它们。
 
@@ -136,7 +140,7 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-v1.7.4 本轮变更与验证结果见 [v1.7.4 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.4-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。本次不调整语音识别或分人算法，不进行新一轮语音算法评测。
+基线 v1.7.4 的变更与验证结果见 [v1.7.4 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.4-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。
 
 以下为 **v1.7.3 历史验证结果**，不代表本轮重新执行了这些语音评测与设备场景。
 
