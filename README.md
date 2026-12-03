@@ -4,17 +4,16 @@
 
 ## 下载
 
-- [普通版 v1.7.1 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.1)
-- [独立离线语音版 v1.7.1 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.1)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
-- 本地：`exe/每日任务-v1.7.1.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
-- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `9`。沿用原签名，可覆盖旧版；已验证从 v1.7.0 升级，以及本轮覆盖安装保留任务和随想。普通版不申请权限，没有 INTERNET 权限。
+- [普通版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.2)
+- [独立离线语音版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.2)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
+- 本地：`exe/每日任务-v1.7.2.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
+- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `10`。沿用原签名，可覆盖旧版；本轮已验证从 v1.7.1 升级保留任务、随想和设置。普通版不申请权限，没有 INTERNET 权限。
 - 卸载会删除本地数据，请定期导出备份。
 
-## v1.7.1 更新
+## v1.7.2 更新
 
-- 默认打开“全部”，跨日期查看任务；分类与状态分行筛选，可组合选择。新任务记录日期默认今天，列表可分批显示，导出包含完整筛选结果。
-- 横屏时将新增任务按钮移到内容列旁，避免挡住分类“新建”；竖屏保留内容列内的位置。
-- 列表、统计明细和 Excel 统一按提出时间、创建时间、任务 ID 排序，同一提出分钟也保持顺序一致。
+- 横屏宽屏页面两侧留白跟随浅色 / 深色主题，避免深色模式下内容外侧仍呈浅色；分类“新建”和新增任务按钮保留分开布局。
+- 两版版本号更新为 v1.7.2 / versionCode 10。独立语音版增加面向中文 / 英文的转写结果清理，适用范围和限制见语音分支说明。
 
 ## 使用
 
@@ -70,7 +69,7 @@
 源码/android/      原生 WebView、系统文件选择器、Gradle 工程
 tests/             Node 规则测试和 Playwright 操作测试
 测试报告/          逐项验证记录
-预览/v1.7.1/       当前版本截图
+预览/v1.7.1/       沿用的基础任务界面预览
 exe/               签名 APK 和校验值
 ```
 
@@ -101,9 +100,9 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-普通版完整重新执行 **32 项核心 / Excel 测试 + 64 项界面 / 操作测试，共 96 项通过**；Release 构建和 Lint 通过。另用独立样例严格核对列表、统计明细及两种 Excel 的完整排序。Android 14 模拟器针对两版完成 36 项操作断言，并复核 27 张截图、完整任务数据及实际导出的 Excel；覆盖横屏点击、竖屏末条勾选、排序、覆盖升级、返回和主题。详细结果及前轮原生语音回归的范围见 [v1.7.1 两版核对与测试报告](测试报告/v1.7.1-核对与测试报告.md)。
+普通版本轮完整执行 **32 项核心 / Excel 测试 + 64 项界面 / 操作测试，共 96 项通过**；签名 Release 构建和 Lint 通过。Android 14 模拟器已核对 v1.7.1 覆盖升级后的数据保留，以及横屏浅深色留白和分类 / 新增按钮位置。另验证新增、手动完成、统计与实际 Excel 的完整 14 条结果、未保存返回确认及退出；普通版退出后恢复先前语音版任务栈，语音版最终返回系统桌面。详细验证范围见 [v1.7.2 两版核对与测试报告](测试报告/v1.7.2-核对与测试报告.md)。
 
-独立语音版修复长名称单行显示与横向滚动；语音识别和分人仍受噪声、远场及同时说话影响，需人工核对。
+独立语音版保留长名称单行横向滚动，本轮增加转写清理；语音识别和分人仍受噪声、远场及同时说话影响，需人工核对。
 
 持续集成执行测试、Android 编译与 Lint，运行结果可在 [GitHub Actions](https://github.com/weiliang-muxue/daiban-android/actions/workflows/verify.yml?query=branch%3Amain) 查询。
 

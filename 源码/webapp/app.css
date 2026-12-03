@@ -18,9 +18,11 @@
   --header-h: 54px;
   --tabs-h: 46px;
   --nav-h: 60px;
+  --gutter: #EEF0F4;
 }
 
 html[data-theme="dark"] {
+  --gutter: #0F1116;
   --primary: #7C93FF;
   --primary-soft: #252B45;
   --bg: #14161D;
@@ -355,7 +357,7 @@ svg { display: block; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 @media (min-width: 481px) {
-  body { background: #EEF0F4; }
+  body { background: var(--gutter); }
   .app-shell { box-shadow: 0 0 30px rgba(0,0,0,.06); }
 }
 
