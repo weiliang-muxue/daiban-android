@@ -19,6 +19,8 @@ import org.json.JSONObject;
  * 2. 自动判断：聚类阈值 0.5 → 0.65，并把总时长不足 5 秒的“小簇”并入声纹最相近的发言人。
  *    真实会议 DER 36.7% → 23.2%，人数误差 6.1 → 0.9 人；干净合成语音 DER 9.8% → 12.3%（略降，可接受）。
  * 3. 识别仍按发言轮次切段（v1.6.0 做法）。v1.6.1 草稿的“合并窗口 + 逐字归属”在评测中 CER / cpCER 略差，已回退。
+ * 4. v1.7.2 识别结果清理（cleanText）：只有标点的段、短于 2 秒且只有日文假名 / 韩文的段不再显示；
+ *    中文段开头误识别出的假名 / 韩文片段（如“でしよ。欧阳明…”）去掉。这些字符不计入 CER，所以评测指标不变，只减少界面上的垃圾短段。
  */
 final class VoiceEngine {
     interface Progress { void update(String text); boolean cancelled(); void segment(JSONObject row) throws Exception; }
@@ -105,6 +107,8 @@ final class VoiceEngine {
                         text = recognizer.getResult(stream).getText().trim();
                     } finally { stream.release(); }
                     check(p);
+                    text = cleanText(text, end - start);
+                    if (text == null) continue;
                     boolean overlap = false;
                     for (double[] other : turns) if (other != turn && other[2] != turn[2] && Math.min(end, other[1]) - Math.max(start, other[0]) > .1) { overlap = true; break; }
                     JSONObject row = new JSONObject().put("start", start).put("end", end).put("speaker", (int)turn[2])
@@ -115,6 +119,37 @@ final class VoiceEngine {
         } finally { recognizer.release(); }
         return result;
     }
+
+    private static final java.util.regex.Pattern FOREIGN_PREFIX =
+        java.util.regex.Pattern.compile("^[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}\\u30FC\\s]+[。？！，、.?!,]+\\s*");
+    /**
+     * 识别结果清理，返回 null 表示丢弃该段。
+     * “正文”指假名 / 韩文 / 长音符以外的任何字母或数字（Unicode 字母、数字、字母数字）。
+     * 没有正文的段：只有标点 → 丢弃；只有假名 / 韩文且短于 2 秒 → 丢弃（更长的保留，以免真在说日语 / 韩语时丢内容）。
+     * 有正文时，去掉开头“假名 / 韩文 + 标点”的误识别片段（后文仍有假名 / 韩文则整段保留）。
+     * 取舍：本 App 面向中文 / 英文会议，短于 2 秒的纯日韩短回复（如“はい。”“네.”）会被当作幻觉丢弃，已在 README 已知限制说明。
+     */
+    static String cleanText(String text, double seconds) {
+        String t = text == null ? "" : text.trim();
+        boolean core = false, foreign = false;
+        for (int i = 0; i < t.length(); ) {
+            int c = t.codePointAt(i);
+            i += Character.charCount(c);
+            Character.UnicodeScript s = Character.UnicodeScript.of(c);
+            int type = Character.getType(c);
+            if (c == 0x30FC || s == Character.UnicodeScript.HIRAGANA || s == Character.UnicodeScript.KATAKANA || s == Character.UnicodeScript.HANGUL) foreign = true;
+            // 其余任何文字 / 数字都算正文（汉字、拉丁、西里尔、希腊、阿拉伯…，以及“〇”这类字母数字、①这类其他数字）
+            else if (Character.isLetterOrDigit(c) || type == Character.LETTER_NUMBER || type == Character.OTHER_NUMBER) core = true;
+        }
+        if (!core) return foreign && seconds >= 2 ? t : null;
+        java.util.regex.Matcher m = FOREIGN_PREFIX.matcher(t);
+        if (!m.find()) return t;
+        String rest = t.substring(m.end()).trim();
+        // 后文仍有假名 / 韩文，说明可能真在说日语 / 韩语（汉字也算 HAN），整段保留
+        return FOREIGN_ANY.matcher(rest).find() ? t : rest;
+    }
+    private static final java.util.regex.Pattern FOREIGN_ANY =
+        java.util.regex.Pattern.compile("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}]");
 
     /**
      * 自动判断人数时，把总时长不足 MIN_CLUSTER_SECONDS 的簇逐个并入声纹中心最相近的簇；

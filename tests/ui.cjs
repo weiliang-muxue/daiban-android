@@ -127,6 +127,8 @@ async function main(){
   const fab=await p.locator('#fab').boundingBox(),cat=await p.locator('[data-act=new-category]').boundingBox(),shell=await p.locator('#appShell').boundingBox();
   const hit=!(fab.x+fab.width<=cat.x||cat.x+cat.width<=fab.x||fab.y+fab.height<=cat.y||cat.y+cat.height<=fab.y);assert.equal(hit,false,'FAB 与分类新建不相交');
   assert.ok(fab.x>=shell.x+shell.width,'FAB 在内容列右侧');assert.ok(fab.x+fab.width<=900,'FAB 在屏内');
+  const gutter=await p.evaluate(()=>{const h=document.documentElement,o=h.getAttribute('data-theme'),r=[];for(const t of ['light','dark']){h.setAttribute('data-theme',t);r.push(getComputedStyle(document.body).backgroundColor);}h.setAttribute('data-theme',o);return r;});
+  assert.deepEqual(gutter,['rgb(238, 240, 244)','rgb(15, 17, 22)'],'宽屏两侧留白随深浅色变化');
   let msg='';p.once('dialog',async d=>{msg=d.message();await d.dismiss();});await p.mouse.click(cat.x+cat.width/2,cat.y+cat.height/2);
   assert.match(msg,/新建分类/);assert.equal(await p.locator('#taskSheet').isVisible(),false);
   await p.locator('#fab').click();assert.equal(await p.locator('#taskSheet').isVisible(),true);await p.locator('#sheetClose').click();
