@@ -1,7 +1,7 @@
 param([switch]$SkipLint)
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
-$toolRoot = $projectRoot
+$toolRoot = if ($env:DAIBAN_TOOL_ROOT) { $env:DAIBAN_TOOL_ROOT } else { $projectRoot }
 if (!(Test-Path -LiteralPath (Join-Path $toolRoot 'build-tools')) -and (Test-Path -LiteralPath (Join-Path (Split-Path $projectRoot) 'build-tools'))) { $toolRoot = Split-Path $projectRoot }
 $sdk = Join-Path $toolRoot 'build-tools\android-sdk'
 $jdkRoot = Join-Path $toolRoot 'build-tools\jdk17'
@@ -29,9 +29,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed' }
     $outputDir = Join-Path $toolRoot 'exe'
     New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-    $apk = Join-Path $outputDir '语音-v1.7.4.apk'
+    $metadata = Get-Content -Raw -Encoding UTF8 'app/build/outputs/apk/release/output-metadata.json' | ConvertFrom-Json
+    $versionName = $metadata.elements[0].versionName
+    if ([string]::IsNullOrWhiteSpace($versionName) -or $versionName.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) { throw 'Invalid Android versionName in release metadata.' }
+    $apkName = "语音-v$versionName.apk"
+    $apk = Join-Path $outputDir $apkName
     Copy-Item -LiteralPath 'app\build\outputs\apk\release\app-release.apk' -Destination $apk
     $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-    [IO.File]::WriteAllText((Join-Path $outputDir 'VOICE-SHA256SUMS.txt'), "$hash  语音-v1.7.4.apk`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $outputDir 'VOICE-SHA256SUMS.txt'), "$hash  $apkName`n", [Text.UTF8Encoding]::new($false))
     Write-Output "APK: $apk"
 } finally { Pop-Location }

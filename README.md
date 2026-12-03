@@ -4,23 +4,14 @@
 
 ## 下载与独立安装
 
-- [语音版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.4)
-- [普通版 v1.7.4 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.4)
-- 本地交付：项目根目录 `exe/语音-v1.7.4.apk`，校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 语音包名 `com.tiandy.daiban.voice`，versionCode 12；应用名“每日任务·语音”，可与普通版同时安装，任务和随想各自独立保存，可用 JSON 备份互相迁移基础数据。
-- 支持 Android 7.0+ 的 arm64-v8a 手机（含小米 13）及 x86_64 模拟器。没有 INTERNET 权限，仅使用录音权限；导入本机音频不需要麦克风权限。
-- 本分支 `feature/offline-voice` 同步普通版 v1.7.4 的基础任务功能，未合并到 main。
+- [语音版 v1.7.6 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.6)
+- 本地安装包为 `exe/语音-v1.7.6.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.6，versionCode 14。使用原签名，可覆盖安装正式语音版。
+- 支持 Android 7.0 及以上的 arm64-v8a 手机和 x86_64 模拟器，录音、模型推理和导出均在本机完成。
 
-## v1.7.4 更新
+## 语音处理
 
-- 设置页在“每日任务”名称下显示版本号，直接读取已安装 APK 的版本信息，随安装版本自动更新。
-- 版本更新为 v1.7.4 / versionCode 12；同步普通版的版本显示，语音识别、分人算法、模型及转写清理规则保持不变。
-
-## v1.7.3 更新（历史）
-
-- 同步横屏键盘紧凑任务表单：保存按钮移到顶部，保留标题输入区域。
-- 自动分人时，小分组合并门槛由固定 5 秒改为 `max(5 秒, 全部发言总时长 × 5%)`。全部发言总时长按原始分段累加，重叠发言分别计入；指定人数时不经过这一步。
-- 两版版本号更新为 v1.7.3 / versionCode 11。语音模型、原生识别库和转写清理规则保持不变；不把这次参数调整描述为文字准确率提升。
+本版使用 FireRedASR2-CTC、pyannote segmentation-3.0 及 CAM++。完整模型清单和校验值在 `tools/voice-models.json` 中。
 
 ## 离线语音
 
@@ -42,13 +33,11 @@
 
 会议录音可能多分出 1 人，也可能估少；知道人数时可直接指定。按 5% 占比合并仅减少部分过度拆分，不能保证所有会议都得到正确人数。
 
-转写清理面向中文 / 英文：短于 2 秒的纯日文 / 韩文短回复，以及中文 / 英文句首的日韩短片段，会被当作误识别去掉。
-
-这些清理规则不能保证被删除内容都是误识别，也不代表多语言转写无损。正常日文 / 韩文会议不适合据此作为完整逐字记录；导出或保存前请核对原音频。远场、噪声、短句和同时发言仍可能导致错字、漏字或分人错误。
+重叠发言、远距离录音和噪声均可能造成错字或漏字。
 
 ## 内置模型与许可
 
-引擎 sherpa-onnx 2.0.3（Apache-2.0），CPU 推理。SenseVoiceSmall 2024-07-17 int8（FunAudioLLM / 阿里巴巴，FunASR 模型协议）、pyannote segmentation-3.0（CNRS，MIT）、CAM++ 中英文高级模型（3D-Speaker / 阿里巴巴，Apache-2.0）。同时包含 ONNX Runtime（Microsoft，MIT）和 Kotlin 标准库（JetBrains，Apache-2.0）。完整许可和归属在 `源码/android/app/src/main/assets/voice-licenses`，安装后可在语音页“说明”中查看。
+模型来源、署名和许可随 APK 一起提供，见语音页“说明”及 `源码/android/app/src/main/assets/voice-licenses`。
 
 模型与 AAR 下载地址、版本及 SHA-256 固定在 `tools/voice-models.json`。运行 `python tools/prepare_voice.py` 在构建电脑下载并校验；APK 本身没有下载代码。模型原始二进制不提交 Git，发布 APK 已包含全部模型。随后用 JDK 17、SDK 34 构建，或本机运行 `build.ps1`。本地工作树可复用上层的构建工具与私有签名。研究用的 voice-eval 评测脚本不属于 APK 构建依赖，本次发布不包含它们。
 
@@ -136,7 +125,7 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-v1.7.4 本轮变更与验证结果见 [v1.7.4 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.4-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。本次不调整语音识别或分人算法，不进行新一轮语音算法评测。
+v1.7.4 的历史验证见 [v1.7.4 两版核对与测试报告](https://github.com/weiliang-muxue/daiban-android/blob/main/%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/v1.7.4-%E6%A0%B8%E5%AF%B9%E4%B8%8E%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A.md)。
 
 以下为 **v1.7.3 历史验证结果**，不代表本轮重新执行了这些语音评测与设备场景。
 
@@ -149,3 +138,5 @@ Android 14 模拟器断网覆盖升级 v1.7.2 → v1.7.3，原 13 条任务、2 
 持续集成执行测试、Android 编译与 Lint，运行结果可在 [GitHub Actions](https://github.com/weiliang-muxue/daiban-android/actions/workflows/verify.yml?query=branch%3Afeature%2Foffline-voice) 查询。
 
 未在小米 13 / MIUI / HyperOS 实体机测试；已使用 Android 14 模拟器验证。参考项目为 [Super Productivity](https://github.com/super-productivity/super-productivity)、[tududi](https://github.com/chrisvel/tududi)，当前交互已按实际使用要求简化。
+
+本轮三段录音的逐模型成绩、正式包复测和升级验证见 [v1.7.6 模型对比报告](https://github.com/weiliang-muxue/daiban-android/blob/main/测试报告/v1.7.6-离线语音模型对比.md)。

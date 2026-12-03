@@ -84,11 +84,9 @@ final class VoiceEngine {
         }
         JSONArray result = new JSONArray();
         if (turns.isEmpty()) return result;
-        p.update("正在加载本机文字识别模型…");
+        p.update("正在加载本机 FireRedASR2 CTC 模型…");
         OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
-        rc.getModelConfig().getSenseVoice().setModel("voice-models/asr.onnx");
-        rc.getModelConfig().getSenseVoice().setLanguage("auto");
-        rc.getModelConfig().getSenseVoice().setUseInverseTextNormalization(true);
+        rc.getModelConfig().getFireRedAsrCtc().setModel("voice-models/model.int8.onnx");
         rc.getModelConfig().setTokens("voice-models/tokens.txt");
         rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);

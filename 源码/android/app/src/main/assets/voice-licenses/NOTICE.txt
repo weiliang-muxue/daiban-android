@@ -3,10 +3,10 @@ Offline voice components and source attribution
 sherpa-onnx 2.0.3 — k2-fsa — Apache License 2.0
 https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3
 
-SenseVoiceSmall, sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
-FunAudioLLM / Alibaba Group — FunASR Model Open Source License Agreement
-https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+FireRedASR2 CTC — FireRedTeam — Apache License 2.0
+https://huggingface.co/FireRedTeam/FireRedASR2-AED
+ONNX conversion and int8 quantization by sherpa-onnx
+https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tree/423be1acfdc5d8aaa5a485fb6263fe4ea8570b06
 
 pyannote segmentation-3.0 — Copyright (c) 2022 CNRS — MIT License
 https://huggingface.co/pyannote/segmentation-3.0

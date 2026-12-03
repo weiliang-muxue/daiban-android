@@ -13,19 +13,30 @@ CACHE = pathlib.Path(os.environ.get('VOICE_DOWNLOAD_CACHE', ROOT / '.local' / 'v
 ASSETS = ROOT / '源码/android/app/src/main/assets/voice-models'
 LIBS = ROOT / '源码/android/app/libs'
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def prepare(item):
     target = CACHE / item['name']
-    if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != item['sha256']:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists() or sha256(target) != item['sha256']:
         part = target.with_suffix(target.suffix + '.part')
         with urllib.request.urlopen(item['url'], timeout=120) as src, part.open('wb') as dst:
             shutil.copyfileobj(src, dst, 1024 * 1024)
-        if hashlib.sha256(part.read_bytes()).hexdigest() != item['sha256']:
+        if sha256(part) != item['sha256']:
             raise ValueError('Checksum mismatch: ' + item['name'])
         part.replace(target)
     if target.suffix == '.aar':
         shutil.copyfile(target, LIBS / target.name)
-    elif target.suffix == '.onnx':
-        shutil.copyfile(target, ASSETS / 'speaker.onnx')
+    elif 'asset' in item:
+        destination = ASSETS / item['asset']
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target, destination)
     else:
         mapping = item['files']
         with tarfile.open(target) as archive:

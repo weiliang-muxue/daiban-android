@@ -2,12 +2,25 @@ name: Verify Android app
 on:
   push:
     branches: [main, feature/offline-voice]
+    tags: ['voice-v*.*.*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  verify-release-pair:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the paired Android release tags
+        run: |
+          version="${GITHUB_REF_NAME#voice-v}"
+          peer="v${version}"
+          git fetch --depth=1 origin "refs/tags/${peer}:refs/tags/${peer}"
+          python3 tools/verify-release-pair.py tags "${version}"
   verify:
+    if: "!startsWith(github.ref, 'refs/tags/')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,4 +55,3 @@ jobs:
           path: |
             测试报告/ui-results.json
             源码/android/app/build/reports/
-            源码/android/app/build/outputs/apk/debug/
