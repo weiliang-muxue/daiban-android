@@ -135,6 +135,18 @@ async function main(){
   await p.setViewportSize({width:393,height:852});const f2=await p.locator('#fab').boundingBox(),s2=await p.locator('#appShell').boundingBox();
   assert.ok(f2.x+f2.width<=s2.x+s2.width&&f2.x>=s2.x,'竖屏 FAB 仍在列内');
  },[sample()]);
+ await check('横屏弹出键盘（可见高 130）：表单进入紧凑模式，保存按钮完整可点，输入框不被遮挡',async p=>{
+  await p.locator('.task-card').first().click();await p.setViewportSize({width:915,height:130});await p.locator('#fTitle').focus();await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('compact-sheet')),true);
+  const r=await p.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect(),sv=b('#btnSave'),del=b('#btnDelete'),idea=b('#btnTaskIdea'),cl=b('#sheetClose'),body=b('#taskSheet .sheet-body'),f=b('#fTitle');
+   return {top:sv.top,bottom:sv.bottom,hit:document.elementFromPoint(sv.left+sv.width/2,sv.top+sv.height/2)===document.querySelector('#btnSave'),ideaRight:idea.right,delLeft:del.left,svRight:sv.right,clLeft:cl.left,body:[body.top,body.bottom],f:[f.top,f.bottom]};});
+  assert.ok(r.top>=0&&r.bottom<=130,'保存按钮在可见区内 '+r.top+'-'+r.bottom);assert.equal(r.hit,true,'保存按钮未被遮挡');
+  assert.ok(r.ideaRight<=r.delLeft&&r.svRight<=r.clLeft,'标题行按钮不重叠');
+  assert.ok(r.f[0]>=r.body[0]&&r.f[1]<=r.body[1],'输入框在表单可见区内');
+  await p.locator('#fTitle').fill('横屏改名');await p.locator('#btnSave').click();await p.locator('#taskSheet').waitFor({state:'hidden'});
+  assert.equal((await tasks(p))[0].title,'横屏改名');
+  await p.setViewportSize({width:393,height:852});await p.waitForTimeout(100);assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('compact-sheet')),false);
+ },[sample()]);
  await check('全部视图分批显示 100 条，导出为当前状态与分类下的全部日期任务',async p=>{
   assert.equal(await p.locator('.all-list .task-card').count(),100);await p.locator('[data-act=more-all]').click();assert.equal(await p.locator('.all-list .task-card').count(),150);assert.equal(await p.locator('[data-act=more-all]').count(),0);
   await p.locator('[data-filter=pending]').click();assert.equal(await p.locator('.all-list .task-card').count(),75);

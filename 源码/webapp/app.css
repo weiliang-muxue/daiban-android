@@ -432,6 +432,16 @@ html[data-theme=light] { color-scheme: light; }
 #undoDismiss { font-size: 20px; }
 .undo-bar { padding: 6px 10px 6px 14px; gap: 4px; }
 @media (max-height: 500px) { .sheet { padding-bottom: 8px; border-radius: 12px 12px 0 0; } .sheet-header { padding-top: 8px; margin-bottom: 8px; } .sheet-actions { padding-top: 6px; } }
+/* 横屏弹出键盘时可见高度只有一百多像素：标题行压缩，操作按钮移到标题行右侧，表单区留给输入框。 */
+.compact-sheet .sheet { padding-bottom: 6px; }
+.compact-sheet .sheet-header { padding-top: 4px; margin-bottom: 4px; justify-content: flex-start; gap: 8px; }
+.compact-sheet .sheet-header h2 { font-size: 15px; }
+.compact-sheet .sheet-header .icon-btn { margin-left: auto; }
+.compact-sheet #btnTaskIdea { margin-left: 0; margin-right: 0; }
+.compact-sheet .sheet-actions { position: absolute; top: 4px; right: 62px; height: 36px; margin: 0; padding: 0; border-top: 0; background: none; }
+.compact-sheet .sheet-actions .btn { padding: 0 14px; height: 36px; flex: 0 0 auto; }
+.compact-sheet .sheet-actions .btn-ghost { flex: 0 0 64px; }
+.compact-sheet .sheet-body { padding-bottom: 6px; }
 /* The export uses the same filters and task cohort as the statistics below it. */
 .export-sheet-btn { width: 100%; min-height: 44px; padding: 11px 14px; border: 0; border-radius: 10px; }
 .export-sheet-btn:disabled { opacity: .45; }

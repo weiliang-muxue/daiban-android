@@ -1132,6 +1132,7 @@
     const v=window.visualViewport,height=v?v.height:innerHeight,offset=v?v.offsetTop:0;
     document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-height-offset)+'px');
     document.documentElement.style.setProperty('--sheet-visible-height',Math.max(120,height-12)+'px');
+    document.documentElement.classList.toggle('compact-sheet',height<260&&innerWidth>=420);
     requestAnimationFrame(keepInputVisible);
   }
   if(window.visualViewport){visualViewport.addEventListener('resize',syncVisibleViewport);visualViewport.addEventListener('scroll',syncVisibleViewport);}

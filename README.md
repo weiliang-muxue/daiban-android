@@ -4,16 +4,16 @@
 
 ## 下载
 
-- [普通版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.2)
-- [独立离线语音版 v1.7.2 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.2)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
-- 本地：`exe/每日任务-v1.7.2.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
-- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `10`。沿用原签名，可覆盖旧版；本轮已验证从 v1.7.1 升级保留任务、随想和设置。普通版不申请权限，没有 INTERNET 权限。
+- [普通版 v1.7.3 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.3)
+- [独立离线语音版 v1.7.3 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.3)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
+- 本地：`exe/每日任务-v1.7.3.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
+- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `11`。沿用原签名，可覆盖旧版；本轮已验证从 v1.7.2 升级保留任务、随想和设置。普通版不申请权限，没有 INTERNET 权限。
 - 卸载会删除本地数据，请定期导出备份。
 
-## v1.7.2 更新
+## v1.7.3 更新
 
-- 横屏宽屏页面两侧留白跟随浅色 / 深色主题，避免深色模式下内容外侧仍呈浅色；分类“新建”和新增任务按钮保留分开布局。
-- 两版版本号更新为 v1.7.2 / versionCode 10。独立语音版增加面向中文 / 英文的转写结果清理，适用范围和限制见语音分支说明。
+- 横屏打开键盘时使用紧凑任务表单，保存按钮移到顶部，留出标题输入区域；查看、编辑和新建沿用相同入口。
+- 两版版本号更新为 v1.7.3 / versionCode 11。独立语音版的自动分人增加按发言时长 5% 合并小分组，保留至少 5 秒的门槛；基础任务功能同步，包名和数据仍独立。
 
 ## 使用
 
@@ -100,9 +100,11 @@ npm test
 
 也可 `npx playwright install chromium` 后设置 `PW_CHANNEL=chromium`，或通过 `PW_CHROMIUM_PATH` 指定路径。测试使用固定时间与 Asia/Shanghai 时区。
 
-普通版本轮完整执行 **32 项核心 / Excel 测试 + 64 项界面 / 操作测试，共 96 项通过**；签名 Release 构建和 Lint 通过。Android 14 模拟器已核对 v1.7.1 覆盖升级后的数据保留，以及横屏浅深色留白和分类 / 新增按钮位置。另验证新增、手动完成、统计与实际 Excel 的完整 14 条结果、未保存返回确认及退出；普通版退出后恢复先前语音版任务栈，语音版最终返回系统桌面。详细验证范围见 [v1.7.2 两版核对与测试报告](测试报告/v1.7.2-核对与测试报告.md)。
+普通版本轮完整执行 **32 项核心 / Excel 测试 + 65 项界面 / 操作测试，共 97 项通过**；签名 Release 构建和 Lint 通过，Lint 0 issue。横屏紧凑表单的浏览器用例覆盖 915×130 视口，真实 Android 键盘场景见下述设备验收。
 
-独立语音版保留长名称单行横向滚动，本轮增加转写清理；语音识别和分人仍受噪声、远场及同时说话影响，需人工核对。
+Android 14 模拟器断网覆盖升级 v1.7.2 → v1.7.3，原 14 条任务、2 条随想和设置保留。横屏真实键盘下，浅色 / 深色的新建与编辑共 4 个场景均验证保存按钮和标题完整可见、按钮不重叠，点击保存后数据确实写入；竖屏和横屏未开键盘时的关键控件边界与 1.7.2 一致。另验证完成、删除、实际 Excel 导出、主题切换和返回手势；最终 Excel 15 条与任务备份顺序一致，普通版退出后恢复先前语音版任务栈。
+
+详细验证范围见 [v1.7.3 两版核对与测试报告](测试报告/v1.7.3-核对与测试报告.md)。独立语音版仍可能错分或漏字，会议录音可能多分出 1 人，需人工核对。
 
 持续集成执行测试、Android 编译与 Lint，运行结果可在 [GitHub Actions](https://github.com/weiliang-muxue/daiban-android/actions/workflows/verify.yml?query=branch%3Amain) 查询。
 
