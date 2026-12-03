@@ -123,10 +123,13 @@ public class VoiceActivity extends Activity {
             content.addView(button("删除这条语音记录",v->new AlertDialog.Builder(this).setTitle("删除语音记录").setMessage("将删除此记录及原音频，已存入随想的内容保留。").setNegativeButton("取消",null).setPositiveButton("删除",(d,w)->{try{stopPlayer();store.delete(selected);selected=null;render();}catch(Exception e){fail(e);}}).show()));
         }catch(Exception e){fail(e);}
     }
-    private void editTitle(){EditText e=input(selected.optString("title"),1,100);showEditor(new AlertDialog.Builder(this).setTitle("记录名称").setView(e).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String v=e.getText().toString().trim();if(!v.isEmpty()){selected.put("title",v);store.save(selected);render();}}catch(Exception ex){fail(ex);}}));}
+    private void editTitle(){EditText e=input(selected.optString("title"),1,100);showEditor(new AlertDialog.Builder(this).setTitle("记录名称").setView(padded(e)).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String v=e.getText().toString().trim();if(!v.isEmpty()){selected.put("title",v);store.save(selected);render();}}catch(Exception ex){fail(ex);}}));}
     private void showEditor(AlertDialog.Builder b){editDialog=b.setOnDismissListener(d->{editDialog=null;if(themePending)handler.post(this::applyPendingTheme);}).show();}
-    private EditText input(String text,int lines,int limit){EditText e=new EditText(this);e.setText(text);e.setMinLines(lines);e.setMaxLines(lines==1?1:12);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});return e;}
-    private void rename(int id){EditText e=input(VoiceStore.speaker(selected,id),1,40);showEditor(new AlertDialog.Builder(this).setTitle("修改发言人姓名").setView(e).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String n=e.getText().toString().trim();if(!n.isEmpty()){selected.getJSONObject("speakers").put(String.valueOf(id),n);store.save(selected);render();}}catch(Exception ex){fail(ex);}}));}
+    // 单行框（名称 / 姓名）用 setSingleLine：长文本在一行内横向滚动，不会换行后被裁掉第二行
+    private EditText input(String text,int lines,int limit){EditText e=new EditText(this);if(lines==1)e.setSingleLine(true);else{e.setMinLines(lines);e.setMaxLines(12);}e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});e.setText(text);if(lines==1)e.setSelection(e.length());return e;}
+    // 对话框里的输入框左右留出 16dp，与“编辑段落”一致，不贴边
+    private View padded(View v){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(16),dp(4),dp(16),0);l.addView(v,new LinearLayout.LayoutParams(-1,-2));return l;}
+    private void rename(int id){EditText e=input(VoiceStore.speaker(selected,id),1,40);showEditor(new AlertDialog.Builder(this).setTitle("修改发言人姓名").setView(padded(e)).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String n=e.getText().toString().trim();if(!n.isEmpty()){selected.getJSONObject("speakers").put(String.valueOf(id),n);store.save(selected);render();}}catch(Exception ex){fail(ex);}}));}
     private void editSegment(int i){try{
         JSONObject s=selected.getJSONArray("segments").getJSONObject(i);LinearLayout layout=new LinearLayout(this);layout.setPadding(dp(16),0,dp(16),0);layout.setOrientation(LinearLayout.VERTICAL);
         EditText text=input(s.optString("text"),4,10000);layout.addView(text);Spinner sp=new Spinner(this);List<Integer> ids=new ArrayList<>();List<String> names=new ArrayList<>();int max=1;JSONArray a=selected.getJSONArray("segments");for(int j=0;j<a.length();j++)max=Math.max(max,a.getJSONObject(j).optInt("speaker",1));
@@ -188,5 +191,5 @@ public class VoiceActivity extends Activity {
             .setPositiveButton(action,(d,w)->{if(busy||recording){cancelled=true;if(recording)stopRecording();finish();}else onBackPressed();}).show();}
     @Override protected void onStop(){if(recording){cancelled=true;stopRecording();}stopPlayer();super.onStop();}
     @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("picking",picking);out.putBoolean("dark",themePending?!dark:dark);if(selected!=null)out.putString("selected",selected.optString("id"));super.onSaveInstanceState(out);}
-    @Override protected void onDestroy(){cancelled=true;recording=false;handler.removeCallbacks(tick);worker.shutdown();stopPlayer();super.onDestroy();}
+    @Override protected void onDestroy(){if(editDialog!=null){AlertDialog d=editDialog;editDialog=null;d.setOnDismissListener(null);d.dismiss();}cancelled=true;recording=false;handler.removeCallbacks(tick);worker.shutdown();stopPlayer();super.onDestroy();}
 }

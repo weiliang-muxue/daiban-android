@@ -16,11 +16,10 @@
   let ideas = load(IDEAS_KEY, []);
   let state = {
     tab: 'tasks',
-    view: 'day',
+    view: 'all', // 每次打开都从“全部”开始，不记忆上次视图
     cursor: todayStr(),
     filter: 'all',
-    crossDay: false,
-    crossDayLimit: 100,
+    allLimit: 100,
     statsExpanded: false,
     category: null,
     importMode: 'merge',
@@ -322,7 +321,7 @@
       ['all:不限', 'pending:待办', 'done:已完成'].map(function (x) {
         const p = x.split(':');
         return '<button class="filter-chip' + (state.filter === p[0] ? ' active' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>';
-      }).join('') + '<button class="text-btn cross-day" data-act="cross-day">跨天待办</button></div>';
+      }).join('') + '</div>';
     html += '<p class="gesture-hint">轻点查看详情 · 左滑后点“确认删除”</p>';
 
     if (!filtered.length) {
@@ -340,12 +339,17 @@
     }
     return html+'<button class="list-export" data-act="export-current">导出当前列表 · Excel</button>';
   }
-  function renderCrossDay() {
-    const list=Core.filterTasks(tasks,{status:'pending',category:state.category}).slice().sort((a,b)=>Core.proposedAt(a).localeCompare(Core.proposedAt(b)));
-    let html='<div class="cross-day-heading"><h2 class="page-title">跨天待办</h2><button class="text-btn" data-act="back-calendar">返回日历</button></div><p class="ideas-intro">全部日期 · '+(state.category===null ? '全部' : escapeHtml(state.category))+' · '+list.length+' 项待办</p><p class="gesture-hint">轻点查看详情 · 左滑后点“确认删除”</p>';
-    html+='<div class="task-list cross-day-list">'+list.slice(0,state.crossDayLimit).map(t=>renderTaskCard(t,true)).join('')+'</div>';
-    if(!list.length)html+=emptyBlock('没有未完成任务','所有日期的待办都已完成');
-    if(list.length>state.crossDayLimit)html+='<button class="load-more" data-act="more-cross-day">再显示 100 条</button>';
+  /* ---------- 全部视图：跨所有日期，按提出时间升序（最早在上），不按日期分组 ---------- */
+  function renderAll() {
+    const scoped=Core.filterTasks(tasks,{category:state.category}),info=Core.summarize(scoped);
+    const list=Core.filterTasks(scoped,{status:state.filter}).sort(Core.compareProposed);
+    let html='<div class="all-heading"><h2 class="page-title">全部任务</h2><p class="ideas-intro">全部日期 · 共 '+info.total+' 项 · 未完成 '+info.pending+' · 已完成 '+info.done+'</p></div>';
+    html+=renderCategories();
+    html+='<div class="filter-row" aria-label="完成状态"><span class="filter-label">状态</span>'+[['all','不限'],['pending','未完成'],['done','已完成']].map(p=>'<button class="filter-chip'+(state.filter===p[0]?' active':'')+'" data-filter="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>';
+    html+='<p class="gesture-hint">轻点查看详情 · 左滑后点“确认删除”</p>';
+    if(!list.length)html+=emptyBlock(!tasks.length?'还没有任务':state.filter==='pending'&&state.category===null?'没有未完成任务':'该分类或筛选下还没有任务','点击右下角 + 添加一条任务');
+    else html+='<div class="task-list all-list">'+list.slice(0,state.allLimit).map(t=>renderTaskCard(t,true)).join('')+'</div>';
+    if(list.length>state.allLimit)html+='<button class="load-more" data-act="more-all">再显示 100 条（已显示 '+state.allLimit+'/'+list.length+'）</button>';
     return html+'<button class="list-export" data-act="export-current">导出当前列表 · Excel</button>';
   }
 
@@ -468,7 +472,7 @@
     else html += '<p class="field-hint">点击组名查看对应任务明细。</p><div class="table-scroll" tabindex="0" aria-label="分组统计表"><table><thead><tr><th>分组</th><th>总数</th><th>待办</th><th>完成</th><th>逾期</th></tr></thead><tbody>' +
       groups.map((g,i) => '<tr><th><button class="group-link" data-group-index="' + i + '">' + g.values.map(v => escapeHtml(v || (f.groupBy === 'category' ? '未填写' : '未填写'))).join(' / ') + '</button><small class="group-caption">完成率 ' + g.pct + '%' + (g.pending ? '<br>最长待办 ' + Core.durationLabel(g.maxPendingMs) : '') + '</small></th><td>' + g.total + '</td><td>' + g.pending + '</td><td>' + g.done + '</td><td class="' + (g.overdue ? 'overdue-text' : '') + '">' + g.overdue + '</td></tr>').join('') + '</tbody></table></div>';
     html += '</div><h3 class="section-title">跨天任务明细 · ' + list.length + ' 项</h3>';
-    html += '<div class="task-list stats-details">' + list.slice().sort((a,b) => Core.proposedAt(a).localeCompare(Core.proposedAt(b))).slice(0,state.statsLimit).map(t => renderTaskCard(t,true)).join('') + '</div>';
+    html += '<div class="task-list stats-details">' + list.slice().sort(Core.compareProposed).slice(0,state.statsLimit).map(t => renderTaskCard(t,true)).join('') + '</div>';
     if (list.length > state.statsLimit) html += '<button class="load-more" data-act="more-stats">再显示 100 条（已显示 ' + state.statsLimit + '/' + list.length + '）</button>';
     return html;
   }
@@ -555,7 +559,7 @@
     const main = document.getElementById('main');
     const prevScroll = main.scrollTop;
     const isTasks = state.tab === 'tasks';
-    document.getElementById('viewTabs').hidden = !isTasks || state.crossDay;
+    document.getElementById('viewTabs').hidden = !isTasks;
     document.getElementById('fab').hidden = !isTasks && state.tab !== 'ideas';
     document.getElementById('fab').setAttribute('aria-label',state.tab==='ideas' ? '记随想' : '新建任务');
     document.getElementById('btnSearch').setAttribute('aria-label',state.tab==='ideas' ? '搜索随想' : '搜索任务');
@@ -568,7 +572,7 @@
       b.setAttribute('aria-selected', String(on));
     });
     if (state.tab === 'tasks') {
-      main.innerHTML = state.crossDay ? renderCrossDay() : state.view === 'day' ? renderDay() : state.view === 'week' ? renderWeek() : renderMonth();
+      main.innerHTML = state.view === 'all' ? renderAll() : state.view === 'day' ? renderDay() : state.view === 'week' ? renderWeek() : renderMonth();
     } else if (state.tab === 'ideas') {
       main.innerHTML = renderIdeas();
     } else if (state.tab === 'stats') {
@@ -586,7 +590,8 @@
     state.formPriority = task ? (task.priority || 'medium') : 'medium';
     document.getElementById('sheetTitle').textContent = task ? '查看 / 编辑任务' : '新建任务';
     document.getElementById('fTitle').value = task ? task.title : '';
-    document.getElementById('fRecordDate').value=task ? task.date : state.cursor;
+    // “全部”视图没有选中日期，新建任务的记录日期默认今天
+    document.getElementById('fRecordDate').value=task ? task.date : state.tab==='tasks' && state.view==='all' ? todayStr() : state.cursor;
     document.getElementById('recordDateLabel').textContent=document.getElementById('fRecordDate').value;
     document.getElementById('fNote').value = task ? (task.note || '') : '';
     document.getElementById('fCategory').value = task ? task.category || '' : state.category || '';
@@ -680,7 +685,7 @@
     const tab = e.target.closest('.tab');
     if (!tab) return;
     state.view = tab.dataset.view;
-    state.filter = 'all'; state.category = null;
+    state.filter = 'all'; state.category = null; state.allLimit = 100;
     render(true);
   });
 
@@ -688,7 +693,6 @@
     const btn = e.target.closest('.nav-item');
     if (!btn) return;
     state.tab = btn.dataset.nav;
-    if(state.tab==='tasks')state.crossDay=false;
     if(state.tab==='stats')state.statsExpanded=false;
     render(true);
   });
@@ -696,7 +700,6 @@
   document.getElementById('btnToday').addEventListener('click', function () {
     state.cursor = todayStr();
     state.tab = 'tasks';
-    state.crossDay=false;
     state.view = 'day';
     state.filter = 'all'; state.category = null;
     render(true);
@@ -931,7 +934,7 @@
       return;
     }
     const filter = e.target.closest('[data-filter]');
-    if (filter) { state.filter = filter.dataset.filter; render(); return; }
+    if (filter) { state.filter = filter.dataset.filter; state.allLimit = 100; render(); return; }
     const pick = e.target.closest('[data-pick]');
     if (pick) { state.cursor = pick.dataset.pick; state.view = 'day'; state.filter = 'all'; state.category = null; render(true); return; }
     const nav = e.target.closest('.date-nav [data-act]');
@@ -966,9 +969,7 @@
       if (a === 'new-category') createCategory();
       else if (a === 'choose-category') openChoices('filter');
       else if (a === 'manage-categories') openChoices('manage');
-      else if (a === 'cross-day') { state.crossDay=true;state.crossDayLimit=100;render(true); }
-      else if (a === 'back-calendar') {state.crossDay=false;render(true);}
-      else if (a === 'more-cross-day') {state.crossDayLimit+=100;render();}
+      else if (a === 'more-all') {state.allLimit+=100;render();}
       else if (a === 'reset-stats') { Object.assign(state.stats, {from:'',to:'',category:null,vendor:null,assignee:null,status:'all',dateBasis:'proposedAt'}); state.statsLimit = 100; render(true); }
       else if (a === 'more-stats') { state.statsLimit += 100; render(); }
       else if (a === 'export') exportData();
@@ -994,7 +995,8 @@
   function exportSheet(filtered) {
     if (startupError) { alert('当前数据读取异常，请先导出 JSON 备份或恢复数据'); return; }
     const current=filtered==='current';
-    const f = current ? {dateBasis:'date',from:state.crossDay?'':state.cursor,to:state.crossDay?'':state.cursor,status:state.crossDay?'pending':state.filter,category:state.category} : filtered ? state.stats : {status:'pending'};
+    const all=state.view==='all';
+    const f = current ? {dateBasis:'date',from:all?'':state.cursor,to:all?'':state.cursor,status:state.filter,category:state.category} : filtered ? state.stats : {status:'pending'};
     if (f.from && f.to && f.from > f.to) { toast('请先调整日期范围'); return; }
     const now = Date.now(), list = Core.filterTasks(tasks,f,now);
     const title = current ? '当前列表任务表格' : filtered ? '筛选任务表格' : '待办任务表格';
@@ -1068,7 +1070,9 @@
   window.handleBack = function () {
     let handled=closeTopLayer();
     if (!handled && document.querySelector('.swipe-revealed')) { closeSwipeRows(); handled=true; }
-    if (!handled && (state.tab !== 'tasks' || state.crossDay)) { state.tab='tasks'; state.crossDay=false; render(true); handled=true; }
+    // 其他页 → 任务页；任务页的日 / 周 / 月 → “全部”（首页）
+    if (!handled && state.tab !== 'tasks') { state.tab='tasks'; render(true); handled=true; }
+    if (!handled && state.view !== 'all') { state.view='all'; state.filter='all'; state.category=null; state.allLimit=100; render(true); handled=true; }
     if (handled) { lastBackAt=0; return 'handled'; }
     if (Date.now()-lastBackAt < 2000) { lastBackAt=0; return 'exit'; }
     lastBackAt=Date.now(); toast('再返回一次退出'); return 'handled';

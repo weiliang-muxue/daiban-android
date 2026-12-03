@@ -81,7 +81,7 @@
     const now=options.now == null ? Date.now() : options.now, title=options.title || '任务表格', by=options.groupBy || 'vendor';
     const scope=(options.scope || '全部日期')+'；共 '+tasks.length+' 条；导出时间 '+Core.localDateTime(now).replace('T',' ')+'；状态与时长截至导出时。';
     const headers=['序号','任务名称','任务描述','分类','任务厂商','任务负责人','提出时间','期望完成日期','已提出时长 / 完成用时','用时（小时）','任务状态','优先级','完成时间','记录日期'];
-    const rows=tasks.slice().sort((a,b)=>Core.proposedAt(a).localeCompare(Core.proposedAt(b))||a.id.localeCompare(b.id)).map((t,i)=>{
+    const rows=tasks.slice().sort(Core.compareProposed).map((t,i)=>{
       const known=!t.done || !!t.completedAt, elapsed=known ? Core.elapsedMs(t,now) : null;
       return [i+1,t.title,t.note,t.category,t.vendor,t.assignee,dateCell(Core.proposedAt(t)),dateCell((t.expectedAt||'').slice(0,10),true),known ? Core.durationLabel(elapsed) : '完成时间未记录',
         {value:known ? Math.round(elapsed/36000)/100 : null,style:3},t.done ? '已完成' : Core.isOverdue(t,now) ? '已逾期' : '待办',({high:'高',medium:'中',low:'低'})[t.priority] || '中',dateCell(t.completedAt),dateCell(t.date,true)];

@@ -5,6 +5,11 @@ process.env.TZ = 'Asia/Shanghai';
 const now = new Date('2026-12-02T10:00').getTime();
 const task = (extra={}) => ({id:'a',title:'网络故障',date:'2026-12-02',priority:'high',done:false,proposedAt:'2026-12-01T08:00',expectedAt:'2026-12-01',category:'网络',vendor:'厂商甲',assignee:'张三',...extra});
 const list = [task({id:'a',date:'2026-11-25',proposedAt:'2026-11-25T08:00'}),task({id:'b',done:true,assignee:'李四',completedAt:'2026-12-01T15:00'}),task({id:'c',proposedAt:'2026-12-02T09:00',vendor:'厂商乙',expectedAt:'2026-12-03'}),task({id:'d',vendor:'',assignee:'',category:'',expectedAt:''})];
+test('compareProposed: proposedAt, then createdAt, then id', () => {
+  const t = (id, p, c) => ({id, proposedAt:p, createdAt:c, date:'2026-12-01'});
+  const sorted = [t('z','2026-12-01T08:00',2), t('b','2026-12-01T08:00',5), t('a','2026-12-01T08:00',5), t('y','2026-11-30T09:00',9), t('x','2026-12-01T08:00',1)].sort(c.compareProposed).map(x => x.id);
+  assert.deepEqual(sorted, ['y','x','z','a','b']);
+});
 test('all new fields and long description survive backup roundtrip',()=>{
   const value=task({note:'描述'.repeat(500)});
   const data=c.validateBackup({app:'每日任务',version:3,tasks:[value],settings:{categories:['网络','门禁']}});
