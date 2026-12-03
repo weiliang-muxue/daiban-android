@@ -49,7 +49,7 @@ final class VoiceStore {
         for (int i=0; i<list.length(); i++) {
             JSONObject s = list.getJSONObject(i);
             b.append('[').append(time(s.optDouble("start"))).append("–").append(time(s.optDouble("end"))).append("] ")
-                .append(speaker(row,s.optInt("speaker",1))).append(s.optBoolean("overlap") ? "（重叠，待核对）" : "")
+                .append(speaker(row,s.optInt("speaker",1))).append(s.optBoolean("needsReview") && s.optString("text").isEmpty() ? "（转写异常，需回听）" : "").append(s.optBoolean("overlap") ? "（重叠，待核对）" : "")
                 .append('\n').append(s.optString("text")).append("\n\n");
         }
         return b.toString();

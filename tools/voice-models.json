@@ -49,9 +49,9 @@
     "sha256": "f36dea2e30fbc33b5db1d7a7265cc976c5e5586c77b042d5adb1ad27c72db422"
   },
   {
-    "name": "nano-2512/llm.int8.onnx",
+    "name": "nano-llm-u8/llm.int8.onnx",
     "asset": "llm.int8.onnx",
-    "url": "https://huggingface.co/csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30/resolve/6f16bd378457e13f36ccf3910df9017f96c346fb/llm.int8.onnx",
-    "sha256": "dfbf9aa3be41bccc257587f151e15c63fbe1b549f2b517f5ccd5bdce3bf4322a"
+    "url": "https://modelscope.cn/models/zengshuishui/FunASR-nano-onnx/resolve/ce0975f2a7a8ad6441223db59ce6e1362295ddfe/llm_int8_compat/llm.int8.onnx",
+    "sha256": "7f0c5a508b41474b1b1ec1cdbdefafd2cf8b3642c6915a0a425265b7b7d2c960"
   }
 ]

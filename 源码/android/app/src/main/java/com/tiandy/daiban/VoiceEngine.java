@@ -87,6 +87,8 @@ final class VoiceEngine {
         p.update("正在加载本机 Fun-ASR-Nano 模型…");
         OfflineRecognizerConfig rc = new OfflineRecognizerConfig();
         OfflineFunAsrNanoModelConfig nano = rc.getModelConfig().getFunasrNano();
+        // One turn is capped at 25 seconds before decode.
+        nano.setMaxNewTokens(256);
         nano.setEncoderAdaptor("voice-models/encoder_adaptor.int8.onnx");
         nano.setLlm("voice-models/llm.int8.onnx");
         nano.setEmbedding("voice-models/embedding.int8.onnx");
@@ -102,25 +104,55 @@ final class VoiceEngine {
                     p.update("正在转写第 " + (i + 1) + "/" + turns.size() + " 段");
                     int a = Math.max(0, (int)((start - .08) * RATE));
                     int b = Math.min(samples.length, (int)((end + .08) * RATE));
-                    OfflineStream stream = recognizer.createStream();
-                    String text;
-                    try {
-                        stream.acceptWaveform(Arrays.copyOfRange(samples, a, b), RATE);
-                        recognizer.decode(stream);
-                        text = recognizer.getResult(stream).getText().trim();
-                    } finally { stream.release(); }
+                    float[] audio = Arrays.copyOfRange(samples, a, b);
+                    String text = decode(recognizer, audio);
                     check(p);
+                    boolean needsReview = false;
+                    if (hasRunawayRepetition(text)) {
+                        // Recompute once with a different feature-frame alignment, keeping all speech.
+                        float[] padded = new float[audio.length + RATE];
+                        System.arraycopy(audio, 0, padded, RATE, audio.length);
+                        text = decode(recognizer, padded);
+                        check(p);
+                        needsReview = cleanText(text, end - start) == null || hasRunawayRepetition(text);
+                    }
                     text = cleanText(text, end - start);
-                    if (text == null) continue;
+                    if (text == null && !needsReview) continue;
                     boolean overlap = false;
                     for (double[] other : turns) if (other != turn && other[2] != turn[2] && Math.min(end, other[1]) - Math.max(start, other[0]) > .1) { overlap = true; break; }
                     JSONObject row = new JSONObject().put("start", start).put("end", end).put("speaker", (int)turn[2])
-                        .put("text", text).put("overlap", overlap);
+                        .put("text", needsReview ? "" : text).put("overlap", overlap);
+                    if (needsReview) row.put("needsReview", true);
                     result.put(row); p.segment(row);
                 }
             }
         } finally { recognizer.release(); }
         return result;
+    }
+
+    private static String decode(OfflineRecognizer recognizer, float[] audio) {
+        OfflineStream stream = recognizer.createStream();
+        try {
+            stream.acceptWaveform(audio, RATE);
+            recognizer.decode(stream);
+            return recognizer.getResult(stream).getText().trim();
+        } finally {
+            stream.release();
+        }
+    }
+
+    // Require a long contiguous loop so short stutters and spoken serial numbers survive.
+    private static final java.util.regex.Pattern REPETITION =
+        java.util.regex.Pattern.compile("(.{1,32}?)\\1{7,}", java.util.regex.Pattern.DOTALL);
+
+    static boolean hasRunawayRepetition(String text) {
+        if (text.length() < 40) return false;
+        java.util.regex.Matcher matcher = REPETITION.matcher(text);
+        while (matcher.find()) {
+            int length = matcher.end() - matcher.start();
+            if (length >= 40 && length * 2 >= text.length()) return true;
+        }
+        return false;
     }
 
     private static final java.util.regex.Pattern FOREIGN_PREFIX =
