@@ -92,30 +92,39 @@ final class VoiceEngine {
         rc.getModelConfig().setNumThreads(threads());
         OfflineRecognizer recognizer = new OfflineRecognizer(assets, rc);
         try {
-            for (int i = 0; i < turns.size(); i++) {
-                double[] turn = turns.get(i);
-                for (double start = turn[0]; start < turn[1]; start += 25) {
-                    check(p);
-                    double end = Math.min(turn[1], start + 25);
-                    p.update("正在转写第 " + (i + 1) + "/" + turns.size() + " 段");
-                    int a = Math.max(0, (int)((start - .08) * RATE));
-                    int b = Math.min(samples.length, (int)((end + .08) * RATE));
-                    OfflineStream stream = recognizer.createStream();
-                    String text;
-                    try {
-                        stream.acceptWaveform(Arrays.copyOfRange(samples, a, b), RATE);
-                        recognizer.decode(stream);
-                        text = recognizer.getResult(stream).getText().trim();
-                    } finally { stream.release(); }
-                    check(p);
-                    text = cleanText(text, end - start);
-                    if (text == null) continue;
-                    boolean overlap = false;
-                    for (double[] other : turns) if (other != turn && other[2] != turn[2] && Math.min(end, other[1]) - Math.max(start, other[0]) > .1) { overlap = true; break; }
-                    JSONObject row = new JSONObject().put("start", start).put("end", end).put("speaker", (int)turn[2])
-                        .put("text", text).put("overlap", overlap);
-                    result.put(row); p.segment(row);
+            List<VoiceWindow> windows = VoiceWindow.plan(turns, samples, RATE);
+            LinkedHashMap<VoiceWindow, String> active = new LinkedHashMap<>();
+            for (int i = 0; i < windows.size(); i++) {
+                check(p);
+                VoiceWindow window = windows.get(i);
+                p.update("正在转写第 " + (i + 1) + "/" + windows.size() + " 段");
+                int a = Math.max(0, (int) ((window.start - .08) * RATE));
+                int b = Math.min(samples.length, (int) ((window.end + .08) * RATE));
+                OfflineStream stream = recognizer.createStream();
+                String text;
+                try {
+                    stream.acceptWaveform(Arrays.copyOfRange(samples, a, b), RATE);
+                    recognizer.decode(stream);
+                    text = recognizer.getResult(stream).getText();
+                } finally { stream.release(); }
+                check(p);
+                text = cleanText(text, window.end - window.start);
+                if (text == null) continue;
+
+                active.keySet().removeIf(previous -> previous.end <= window.start);
+                JSONObject row = new JSONObject().put("start", window.start).put("end", window.end)
+                        .put("speaker", window.speaker).put("overlap", window.overlap);
+                for (VoiceWindow previous : active.keySet()) {
+                    if (window.repeats(previous, active.get(previous), text)) {
+                        row.put("overlapText", text);
+                        text = "";
+                        break;
+                    }
                 }
+                if (window.overlap && !text.isEmpty()) active.put(window, text);
+                row.put("text", text);
+                result.put(row);
+                p.segment(row);
             }
         } finally { recognizer.release(); }
         return result;

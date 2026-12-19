@@ -48,6 +48,7 @@ final class VoiceStore {
         JSONArray list = row.getJSONArray("segments");
         for (int i=0; i<list.length(); i++) {
             JSONObject s = list.getJSONObject(i);
+            if (s.has("overlapText") && s.optString("text").isEmpty()) continue;
             b.append('[').append(time(s.optDouble("start"))).append("–").append(time(s.optDouble("end"))).append("] ")
                 .append(speaker(row,s.optInt("speaker",1))).append(s.optBoolean("overlap") ? "（重叠，待核对）" : "")
                 .append('\n').append(s.optString("text")).append("\n\n");
@@ -66,6 +67,8 @@ final class VoiceStore {
         for (Iterator<String> it=names.keys();it.hasNext();) {String k=it.next();if(!k.matches("[0-9]{1,3}") || names.getString(k).length()>40) throw new IOException("发言人信息无效");}
         for (int i=0;i<segs.length();i++) {
             JSONObject s=segs.getJSONObject(i); double start=s.getDouble("start"),end=s.getDouble("end");
+            if (s.has("overlapText") && (!(s.get("overlapText") instanceof String)
+                    || s.getString("overlapText").length() > 10000)) throw new IOException("重叠段落无效");
             if (!Double.isFinite(start)||!Double.isFinite(end)||start<0||end<start||end>600||s.getInt("speaker")<1||s.getInt("speaker")>100||s.getString("text").length()>10000) throw new IOException("转写段落无效");
         }
         row.put("id",UUID.randomUUID().toString()); row.put("status","已导入文字（无原音频）");

@@ -117,7 +117,12 @@ public class VoiceActivity extends Activity {
             for(int i=0;i<segs.length();i++){
                 final int index=i;JSONObject s=segs.getJSONObject(i);LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));item.setBackgroundColor(card);
                 item.addView(label(VoiceStore.time(s.optDouble("start"))+"–"+VoiceStore.time(s.optDouble("end"))+"  "+VoiceStore.speaker(selected,s.optInt("speaker",1))+(s.optBoolean("overlap")?" · 重叠待核对":""),13));
-                item.addView(label(s.optString("text").isEmpty()?"（未识别出文字，点此补充）":s.optString("text"),16));item.setOnClickListener(v->editSegment(index));item.setContentDescription("编辑第 "+(i+1)+" 段");item.setFocusable(true);
+                String body = s.optString("text");
+                if (body.isEmpty()) {
+                    body = s.has("overlapText") ? "疑似重复，点此核对或恢复" : "（未识别出文字，点此补充）";
+                }
+                item.addView(label(body, 16));
+                item.setOnClickListener(v->editSegment(index));item.setContentDescription("编辑第 "+(i+1)+" 段");item.setFocusable(true);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);content.addView(item,lp);
             }
             content.addView(button("删除这条语音记录",v->new AlertDialog.Builder(this).setTitle("删除语音记录").setMessage("将删除此记录及原音频，已存入随想的内容保留。").setNegativeButton("取消",null).setPositiveButton("删除",(d,w)->{try{stopPlayer();store.delete(selected);selected=null;render();}catch(Exception e){fail(e);}}).show()));
@@ -130,12 +135,58 @@ public class VoiceActivity extends Activity {
     // 对话框里的输入框左右留出 16dp，与“编辑段落”一致，不贴边
     private View padded(View v){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(16),dp(4),dp(16),0);l.addView(v,new LinearLayout.LayoutParams(-1,-2));return l;}
     private void rename(int id){EditText e=input(VoiceStore.speaker(selected,id),1,40);showEditor(new AlertDialog.Builder(this).setTitle("修改发言人姓名").setView(padded(e)).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{String n=e.getText().toString().trim();if(!n.isEmpty()){selected.getJSONObject("speakers").put(String.valueOf(id),n);store.save(selected);render();}}catch(Exception ex){fail(ex);}}));}
-    private void editSegment(int i){try{
-        JSONObject s=selected.getJSONArray("segments").getJSONObject(i);LinearLayout layout=new LinearLayout(this);layout.setPadding(dp(16),0,dp(16),0);layout.setOrientation(LinearLayout.VERTICAL);
-        EditText text=input(s.optString("text"),4,10000);layout.addView(text);Spinner sp=new Spinner(this);List<Integer> ids=new ArrayList<>();List<String> names=new ArrayList<>();int max=1;JSONArray a=selected.getJSONArray("segments");for(int j=0;j<a.length();j++)max=Math.max(max,a.getJSONObject(j).optInt("speaker",1));
-        for(int j=1;j<=Math.min(100,max+1);j++){ids.add(j);names.add(j==max+1?"新增发言人 "+j:VoiceStore.speaker(selected,j));}sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));sp.setSelection(Math.max(0,ids.indexOf(s.optInt("speaker",1))));layout.addView(sp);
-        showEditor(new AlertDialog.Builder(this).setTitle("编辑段落").setView(layout).setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{try{s.put("text",text.getText().toString().trim()).put("speaker",ids.get(sp.getSelectedItemPosition()));store.save(selected);render();}catch(Exception e){fail(e);}}));
-    }catch(Exception e){fail(e);}}
+    private void editSegment(int index) {
+        try {
+            JSONArray segments = selected.getJSONArray("segments");
+            JSONObject segment = segments.getJSONObject(index);
+            LinearLayout layout = new LinearLayout(this);
+            layout.setPadding(dp(16), 0, dp(16), 0);
+            layout.setOrientation(LinearLayout.VERTICAL);
+            String original = segment.optString("text");
+            if (original.isEmpty() && segment.has("overlapText")) {
+                layout.addView(label("这段话可能已记在另一位发言人名下。保存可恢复下方文字。", 14));
+                original = segment.optString("overlapText");
+            }
+            EditText text = input(original, 4, 10000);
+            layout.addView(text);
+
+            int maximum = 1;
+            for (int i = 0; i < segments.length(); i++) {
+                maximum = Math.max(maximum, segments.getJSONObject(i).optInt("speaker", 1));
+            }
+            List<String> names = new ArrayList<>();
+            for (int id = 1; id <= Math.min(100, maximum + 1); id++) {
+                names.add(id > maximum ? "新增发言人 " + id : VoiceStore.speaker(selected, id));
+            }
+            Spinner speakers = new Spinner(this);
+            speakers.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+            speakers.setSelection(Math.max(0, segment.optInt("speaker", 1) - 1));
+            layout.addView(speakers);
+
+            showEditor(new AlertDialog.Builder(this).setTitle("编辑段落").setView(layout)
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("保存", (dialog, which) -> {
+                        try {
+                            JSONObject updated = new JSONObject(segment.toString());
+                            updated.put("text", text.getText().toString().trim());
+                            updated.put("speaker", speakers.getSelectedItemPosition() + 1);
+                            updated.remove("overlapText");
+                            segments.put(index, updated);
+                            try {
+                                store.save(selected);
+                            } catch (Exception error) {
+                                segments.put(index, segment);
+                                throw error;
+                            }
+                            render();
+                        } catch (Exception error) {
+                            fail(error);
+                        }
+                    }));
+        } catch (Exception error) {
+            fail(error);
+        }
+    }
     private void toIdea(){try{String text=VoiceStore.text(selected);if(text.length()>10000){toast("超过随想 10000 字上限，请导出文字后分段保存");return;}if(selected.getJSONArray("segments").length()==0){toast("请先完成转写");return;}setResult(RESULT_OK,new Intent().putExtra("transcript",text));finish();}catch(Exception e){fail(e);}}
     private void pick(int code,String mime){if(busy||recording||picking)return;stopPlayer();Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_LOCAL_ONLY,true);try{picking=true;startActivityForResult(i,code);}catch(Exception e){picking=false;fail(e);}}
     private File pendingExport(){return new File(getCacheDir(),"voice-pending-export.bin");}

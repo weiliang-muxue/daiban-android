@@ -37,6 +37,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Check speech boundaries and overlapping transcripts
+        run: |
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/voice-tests" \
+            源码/android/app/src/main/java/com/tiandy/daiban/VoiceWindow.java tests/voice/VoiceWindowTest.java
+          java -cp "$RUNNER_TEMP/voice-tests" com.tiandy.daiban.VoiceWindowTest
       - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'

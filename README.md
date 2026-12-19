@@ -4,10 +4,14 @@
 
 ## 下载与独立安装
 
-- [语音版 v1.7.7 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.7)
-- 本地安装包为 `exe/语音-v1.7.7.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
-- 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.7，versionCode 15。使用原签名，可覆盖安装正式语音版。
+- [语音版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.8)
+- 本地安装包为 `exe/语音-v1.7.8.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.8，versionCode 16。使用原签名，可覆盖安装正式语音版。
 - 支持 Android 7.0 及以上的 arm64-v8a 手机和 x86_64 模拟器，录音、模型推理和导出均在本机完成。
+
+## v1.7.8 更新
+
+长发言优先在低音量停顿处切段。不同发言人的时间段重叠时，当短段全文出现在长段内部的相近时间，或长尾句的文字、结束时间和语速都匹配时，应用会折叠疑似重复的文字。点开该段即可核对，点保存可恢复或更正。取消会保留折叠状态。文字备份 JSON 包含原始识别内容，TXT 和随想只使用核对后的正文。[查看离线转写和升级测试](https://github.com/weiliang-muxue/daiban-android/blob/main/测试报告/v1.7.8-离线转写实测.md)。
 
 ## 语音处理
 
