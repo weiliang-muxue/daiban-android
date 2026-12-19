@@ -1,0 +1,1014 @@
+{
+  "baseline": {
+    "apk_sha256": "e3ed625151025be16a94d08de04e5f7a2942a1f5ed94d041f6b61bc003ed577e",
+    "clips": {
+      "a": {
+        "uncollapsed_errors": 2,
+        "CER": {
+          "N": 230,
+          "H": 230,
+          "S": 2,
+          "D": 0,
+          "I": 0,
+          "CER": 0.008695652173913044
+        },
+        "cpCER": {
+          "N": 230,
+          "H": 230,
+          "S": 2,
+          "I": 9,
+          "D": 9,
+          "CER": 0.08695652173913043
+        },
+        "folded": 0,
+        "sha256": "ce5b527118bc621adb8966c7942cf72405b3fefc6860ed5ebdf82fbf001d0ae0",
+        "pcm_sha256": "ad09b50d138c5441832c63b4f508cbdc0915293eb7d874d325907c092a1a0230",
+        "historical": false,
+        "source": "AISHELL-1",
+        "seconds": 85.9260625
+      },
+      "b": {
+        "uncollapsed_errors": 6,
+        "CER": {
+          "N": 245,
+          "H": 243,
+          "S": 0,
+          "D": 4,
+          "I": 2,
+          "CER": 0.024489795918367346
+        },
+        "cpCER": {
+          "N": 245,
+          "H": 243,
+          "S": 0,
+          "I": 1,
+          "D": 3,
+          "CER": 0.0163265306122449
+        },
+        "folded": 0,
+        "sha256": "b76d8b0edf4050a78b4672735fa0d60b8a90f9da426716104e670177cfd4d3f3",
+        "pcm_sha256": "0aeec4d05f038b4f85f1eac26d155d0836de7e53bb451772774f9f88ab7bd714",
+        "historical": false,
+        "source": "R8008_M8014",
+        "seconds": 66.31
+      },
+      "c": {
+        "uncollapsed_errors": 20,
+        "CER": {
+          "N": 261,
+          "H": 266,
+          "S": 7,
+          "D": 4,
+          "I": 9,
+          "CER": 0.07662835249042145
+        },
+        "cpCER": {
+          "N": 261,
+          "H": 266,
+          "S": 7,
+          "I": 7,
+          "D": 2,
+          "CER": 0.06130268199233716
+        },
+        "folded": 0,
+        "sha256": "39d1d95b5adbfa49850afe2a2256e958fa624262436fdb10e9273e659f92cb2d",
+        "pcm_sha256": "5a809bace52cfee064e48d70a7e812ccbaf229646b20d57a08640f960915037b",
+        "historical": false,
+        "source": "R8009_M8021",
+        "seconds": 65.82
+      },
+      "d": {
+        "uncollapsed_errors": 4,
+        "CER": {
+          "N": 218,
+          "H": 218,
+          "S": 2,
+          "D": 1,
+          "I": 1,
+          "CER": 0.01834862385321101
+        },
+        "cpCER": {
+          "N": 218,
+          "H": 218,
+          "S": 3,
+          "I": 12,
+          "D": 12,
+          "CER": 0.12385321100917432
+        },
+        "folded": 0,
+        "sha256": "969482882005c79a92f47501da2309a8cb0badd3316ff54ac96f5eadcbab61e2",
+        "pcm_sha256": "d6a0e5b07b641a6369d94a1f6836388ef192395f9a1829b38b95a8c727868217",
+        "historical": true,
+        "source": "AISHELL-1",
+        "seconds": 88.8168125
+      },
+      "e": {
+        "uncollapsed_errors": 21,
+        "CER": {
+          "N": 305,
+          "H": 306,
+          "S": 8,
+          "D": 6,
+          "I": 7,
+          "CER": 0.06885245901639345
+        },
+        "cpCER": {
+          "N": 305,
+          "H": 306,
+          "S": 8,
+          "I": 1,
+          "D": 0,
+          "CER": 0.029508196721311476
+        },
+        "folded": 0,
+        "sha256": "c3ea880921e3c25dfbb4fb1540cfa9144ea3681263237cca2563f414c348cf1b",
+        "pcm_sha256": "3f3d12c128a7774f1774072164635dbeb7eec3b3d5f3ab2023c2fa78c2dac558",
+        "historical": true,
+        "source": "R8009_M8024",
+        "seconds": 62.72
+      },
+      "f": {
+        "uncollapsed_errors": 30,
+        "CER": {
+          "N": 248,
+          "H": 274,
+          "S": 2,
+          "D": 1,
+          "I": 27,
+          "CER": 0.12096774193548387
+        },
+        "cpCER": {
+          "N": 248,
+          "H": 274,
+          "S": 2,
+          "I": 27,
+          "D": 1,
+          "CER": 0.12096774193548387
+        },
+        "folded": 0,
+        "sha256": "604dfc4b215209f6eef1d453b4f7dc051937b95bc9e311aa4e23f433993c07e1",
+        "pcm_sha256": "5f78743520d030f5b9a690eb44044bc723d09cec28fbeda641ad9833197bb078",
+        "historical": false,
+        "source": "R8009_M8027",
+        "seconds": 63.765
+      },
+      "g": {
+        "uncollapsed_errors": 32,
+        "CER": {
+          "N": 236,
+          "H": 217,
+          "S": 11,
+          "D": 20,
+          "I": 1,
+          "CER": 0.13559322033898305
+        },
+        "cpCER": {
+          "N": 236,
+          "H": 217,
+          "S": 11,
+          "I": 8,
+          "D": 27,
+          "CER": 0.19491525423728814
+        },
+        "folded": 0,
+        "sha256": "7012cfff4f22a37e89015a0b70fbcb0b7dc8556cf9ead1200f0d1fcad9d135da",
+        "pcm_sha256": "6ce8fec1682a31ea448595c0b9c28335ec50da188e3be1c368218bca78b24e8f",
+        "historical": true,
+        "source": "R8008_M8016",
+        "seconds": 65.885
+      },
+      "h": {
+        "uncollapsed_errors": 10,
+        "CER": {
+          "N": 283,
+          "H": 280,
+          "S": 3,
+          "D": 5,
+          "I": 2,
+          "CER": 0.0353356890459364
+        },
+        "cpCER": {
+          "N": 283,
+          "H": 280,
+          "S": 3,
+          "I": 2,
+          "D": 5,
+          "CER": 0.0353356890459364
+        },
+        "folded": 0,
+        "sha256": "11df12287aade0a1bd8633d25837447dab8fa31e055ee9e14c9b17b1532bfdbe",
+        "pcm_sha256": "a6fc81121be555022e00a6985c328ec3497686ab5e3150184deaa519fcdc2e28",
+        "historical": true,
+        "source": "R8009_M8028",
+        "seconds": 69.37
+      },
+      "i": {
+        "uncollapsed_errors": 40,
+        "CER": {
+          "N": 231,
+          "H": 227,
+          "S": 10,
+          "D": 17,
+          "I": 13,
+          "CER": 0.17316017316017315
+        },
+        "cpCER": {
+          "N": 231,
+          "H": 227,
+          "S": 7,
+          "I": 8,
+          "D": 12,
+          "CER": 0.11688311688311688
+        },
+        "folded": 0,
+        "sha256": "d5ffb6837f91cede59ad28b953152538b67df3a6718730efcb75da1403884dce",
+        "pcm_sha256": "d3791fd21902eea21f7dad51776d9aaf874eb6bbdd804eb19a1085521beddff0",
+        "historical": false,
+        "source": "R8008_M8015",
+        "seconds": 60.38
+      },
+      "j": {
+        "uncollapsed_errors": 7,
+        "CER": {
+          "N": 278,
+          "H": 276,
+          "S": 1,
+          "D": 4,
+          "I": 2,
+          "CER": 0.025179856115107913
+        },
+        "cpCER": {
+          "N": 278,
+          "H": 276,
+          "S": 1,
+          "I": 2,
+          "D": 4,
+          "CER": 0.025179856115107913
+        },
+        "folded": 0,
+        "sha256": "79c71e9201e720371cf1270218f53fc841bca45d90ffab12a95f67e7f5ac1aaa",
+        "pcm_sha256": "3c5efe15f167046d8fb389f9fa8acb96b7277911291325a96ded6614eed6d7d5",
+        "historical": false,
+        "source": "R8008_M8017",
+        "seconds": 61.66
+      },
+      "k": {
+        "uncollapsed_errors": 16,
+        "CER": {
+          "N": 256,
+          "H": 257,
+          "S": 7,
+          "D": 4,
+          "I": 5,
+          "CER": 0.0625
+        },
+        "cpCER": {
+          "N": 256,
+          "H": 257,
+          "S": 7,
+          "I": 3,
+          "D": 2,
+          "CER": 0.046875
+        },
+        "folded": 0,
+        "sha256": "23a128766dcfc0f5e49ea20ab373da85022ed5a8e83fe0723f29f0197ef846fb",
+        "pcm_sha256": "821576577cf8e7fb351fdbdcc04d74cdd33b3b2e9543d5e030b8c47b75198d4f",
+        "historical": false,
+        "source": "R8009_M8022",
+        "seconds": 59.145
+      },
+      "l": {
+        "uncollapsed_errors": 38,
+        "CER": {
+          "N": 265,
+          "H": 290,
+          "S": 5,
+          "D": 4,
+          "I": 29,
+          "CER": 0.14339622641509434
+        },
+        "cpCER": {
+          "N": 265,
+          "H": 290,
+          "S": 5,
+          "I": 35,
+          "D": 10,
+          "CER": 0.18867924528301888
+        },
+        "folded": 0,
+        "sha256": "42aaa73237072e67dcd7c0f444c8c519c300de974b81d33fc82ff129b7133259",
+        "pcm_sha256": "eea6a31d8696349a1983ee0bd9ef91c673d0e618065618c9b13c4889433ee9aa",
+        "historical": false,
+        "source": "R8009_M8023",
+        "seconds": 59.8
+      },
+      "m": {
+        "uncollapsed_errors": 13,
+        "CER": {
+          "N": 292,
+          "H": 294,
+          "S": 7,
+          "D": 2,
+          "I": 4,
+          "CER": 0.04452054794520548
+        },
+        "cpCER": {
+          "N": 292,
+          "H": 294,
+          "S": 7,
+          "I": 4,
+          "D": 2,
+          "CER": 0.04452054794520548
+        },
+        "folded": 0,
+        "sha256": "0fe9e2920a6a5beb097755fd7093788e0874bccad57fe02f55c22e621c53cba2",
+        "pcm_sha256": "bb82d3daacebea071f209b3f0b548888ac6483abc1d364e95ce1e61f2d730fd4",
+        "historical": false,
+        "source": "R8009_M8025",
+        "seconds": 65.27
+      },
+      "n": {
+        "uncollapsed_errors": 7,
+        "CER": {
+          "N": 274,
+          "H": 274,
+          "S": 5,
+          "D": 1,
+          "I": 1,
+          "CER": 0.025547445255474453
+        },
+        "cpCER": {
+          "N": 274,
+          "H": 274,
+          "S": 5,
+          "I": 1,
+          "D": 1,
+          "CER": 0.025547445255474453
+        },
+        "folded": 0,
+        "sha256": "ff97707c8c74d528d2ee726b7f9d1d26c5235fe3345e10c6eca8246c9d1c97ab",
+        "pcm_sha256": "a973a1d9b0515a6f3da5ad4ea0683f8d3b35ef86596cf42283a679dee5537643",
+        "historical": false,
+        "source": "R8009_M8026",
+        "seconds": 59.25
+      }
+    },
+    "regression": {
+      "CER": {
+        "N": 2026,
+        "H": 2034,
+        "S": 35,
+        "I": 49,
+        "D": 41,
+        "CER": 0.061697926949654494,
+        "errors": 125
+      },
+      "cpCER": {
+        "N": 2026,
+        "H": 2034,
+        "S": 36,
+        "I": 67,
+        "D": 59,
+        "CER": 0.07996051332675222,
+        "errors": 162
+      },
+      "uncollapsed_errors": 125,
+      "folded": 0
+    },
+    "discovery": {
+      "CER": {
+        "N": 765,
+        "H": 760,
+        "S": 18,
+        "I": 20,
+        "D": 25,
+        "CER": 0.08235294117647059,
+        "errors": 63
+      },
+      "cpCER": {
+        "N": 765,
+        "H": 760,
+        "S": 15,
+        "I": 13,
+        "D": 18,
+        "CER": 0.06013071895424837,
+        "errors": 46
+      },
+      "uncollapsed_errors": 63,
+      "folded": 0
+    },
+    "tail": {
+      "CER": {
+        "N": 557,
+        "H": 584,
+        "S": 12,
+        "I": 33,
+        "D": 6,
+        "CER": 0.09156193895870736,
+        "errors": 51
+      },
+      "cpCER": {
+        "N": 557,
+        "H": 584,
+        "S": 12,
+        "I": 39,
+        "D": 12,
+        "CER": 0.11310592459605028,
+        "errors": 63
+      },
+      "uncollapsed_errors": 51,
+      "folded": 0
+    },
+    "fresh": {
+      "CER": {
+        "N": 274,
+        "H": 274,
+        "S": 5,
+        "I": 1,
+        "D": 1,
+        "CER": 0.025547445255474453,
+        "errors": 7
+      },
+      "cpCER": {
+        "N": 274,
+        "H": 274,
+        "S": 5,
+        "I": 1,
+        "D": 1,
+        "CER": 0.025547445255474453,
+        "errors": 7
+      },
+      "uncollapsed_errors": 7,
+      "folded": 0
+    },
+    "all": {
+      "CER": {
+        "N": 3622,
+        "H": 3652,
+        "S": 70,
+        "I": 103,
+        "D": 73,
+        "CER": 0.06791827719491994,
+        "errors": 246
+      },
+      "cpCER": {
+        "N": 3622,
+        "H": 3652,
+        "S": 68,
+        "I": 120,
+        "D": 90,
+        "CER": 0.07675317504141359,
+        "errors": 278
+      },
+      "uncollapsed_errors": 246,
+      "folded": 0
+    }
+  },
+  "release": {
+    "apk_sha256": "8360747ad6ae534a3994d95be2f3a1b827d7d47e3e6436dc0e211c6e5c158fd0",
+    "clips": {
+      "a": {
+        "uncollapsed_errors": 2,
+        "CER": {
+          "N": 230,
+          "H": 230,
+          "S": 2,
+          "D": 0,
+          "I": 0,
+          "CER": 0.008695652173913044
+        },
+        "cpCER": {
+          "N": 230,
+          "H": 230,
+          "S": 2,
+          "I": 9,
+          "D": 9,
+          "CER": 0.08695652173913043
+        },
+        "folded": 0,
+        "sha256": "ce5b527118bc621adb8966c7942cf72405b3fefc6860ed5ebdf82fbf001d0ae0",
+        "pcm_sha256": "ad09b50d138c5441832c63b4f508cbdc0915293eb7d874d325907c092a1a0230",
+        "historical": false,
+        "source": "AISHELL-1",
+        "seconds": 85.9260625
+      },
+      "b": {
+        "uncollapsed_errors": 5,
+        "CER": {
+          "N": 245,
+          "H": 242,
+          "S": 0,
+          "D": 4,
+          "I": 1,
+          "CER": 0.02040816326530612
+        },
+        "cpCER": {
+          "N": 245,
+          "H": 242,
+          "S": 0,
+          "I": 0,
+          "D": 3,
+          "CER": 0.012244897959183673
+        },
+        "folded": 0,
+        "sha256": "b76d8b0edf4050a78b4672735fa0d60b8a90f9da426716104e670177cfd4d3f3",
+        "pcm_sha256": "0aeec4d05f038b4f85f1eac26d155d0836de7e53bb451772774f9f88ab7bd714",
+        "historical": false,
+        "source": "R8008_M8014",
+        "seconds": 66.31
+      },
+      "c": {
+        "uncollapsed_errors": 20,
+        "CER": {
+          "N": 261,
+          "H": 266,
+          "S": 7,
+          "D": 4,
+          "I": 9,
+          "CER": 0.07662835249042145
+        },
+        "cpCER": {
+          "N": 261,
+          "H": 266,
+          "S": 7,
+          "I": 7,
+          "D": 2,
+          "CER": 0.06130268199233716
+        },
+        "folded": 0,
+        "sha256": "39d1d95b5adbfa49850afe2a2256e958fa624262436fdb10e9273e659f92cb2d",
+        "pcm_sha256": "5a809bace52cfee064e48d70a7e812ccbaf229646b20d57a08640f960915037b",
+        "historical": false,
+        "source": "R8009_M8021",
+        "seconds": 65.82
+      },
+      "d": {
+        "uncollapsed_errors": 4,
+        "CER": {
+          "N": 218,
+          "H": 218,
+          "S": 2,
+          "D": 1,
+          "I": 1,
+          "CER": 0.01834862385321101
+        },
+        "cpCER": {
+          "N": 218,
+          "H": 218,
+          "S": 3,
+          "I": 12,
+          "D": 12,
+          "CER": 0.12385321100917432
+        },
+        "folded": 0,
+        "sha256": "969482882005c79a92f47501da2309a8cb0badd3316ff54ac96f5eadcbab61e2",
+        "pcm_sha256": "d6a0e5b07b641a6369d94a1f6836388ef192395f9a1829b38b95a8c727868217",
+        "historical": false,
+        "source": "AISHELL-1",
+        "seconds": 88.8168125
+      },
+      "e": {
+        "uncollapsed_errors": 21,
+        "CER": {
+          "N": 305,
+          "H": 306,
+          "S": 8,
+          "D": 6,
+          "I": 7,
+          "CER": 0.06885245901639345
+        },
+        "cpCER": {
+          "N": 305,
+          "H": 306,
+          "S": 8,
+          "I": 1,
+          "D": 0,
+          "CER": 0.029508196721311476
+        },
+        "folded": 0,
+        "sha256": "c3ea880921e3c25dfbb4fb1540cfa9144ea3681263237cca2563f414c348cf1b",
+        "pcm_sha256": "3f3d12c128a7774f1774072164635dbeb7eec3b3d5f3ab2023c2fa78c2dac558",
+        "historical": false,
+        "source": "R8009_M8024",
+        "seconds": 62.72
+      },
+      "f": {
+        "uncollapsed_errors": 28,
+        "CER": {
+          "N": 248,
+          "H": 256,
+          "S": 2,
+          "D": 1,
+          "I": 9,
+          "CER": 0.04838709677419355
+        },
+        "cpCER": {
+          "N": 248,
+          "H": 256,
+          "S": 2,
+          "I": 9,
+          "D": 1,
+          "CER": 0.04838709677419355
+        },
+        "folded": 1,
+        "sha256": "604dfc4b215209f6eef1d453b4f7dc051937b95bc9e311aa4e23f433993c07e1",
+        "pcm_sha256": "5f78743520d030f5b9a690eb44044bc723d09cec28fbeda641ad9833197bb078",
+        "historical": false,
+        "source": "R8009_M8027",
+        "seconds": 63.765
+      },
+      "g": {
+        "uncollapsed_errors": 32,
+        "CER": {
+          "N": 236,
+          "H": 217,
+          "S": 11,
+          "D": 20,
+          "I": 1,
+          "CER": 0.13559322033898305
+        },
+        "cpCER": {
+          "N": 236,
+          "H": 217,
+          "S": 11,
+          "I": 8,
+          "D": 27,
+          "CER": 0.19491525423728814
+        },
+        "folded": 0,
+        "sha256": "7012cfff4f22a37e89015a0b70fbcb0b7dc8556cf9ead1200f0d1fcad9d135da",
+        "pcm_sha256": "6ce8fec1682a31ea448595c0b9c28335ec50da188e3be1c368218bca78b24e8f",
+        "historical": false,
+        "source": "R8008_M8016",
+        "seconds": 65.885
+      },
+      "h": {
+        "uncollapsed_errors": 10,
+        "CER": {
+          "N": 283,
+          "H": 280,
+          "S": 3,
+          "D": 5,
+          "I": 2,
+          "CER": 0.0353356890459364
+        },
+        "cpCER": {
+          "N": 283,
+          "H": 280,
+          "S": 3,
+          "I": 2,
+          "D": 5,
+          "CER": 0.0353356890459364
+        },
+        "folded": 0,
+        "sha256": "11df12287aade0a1bd8633d25837447dab8fa31e055ee9e14c9b17b1532bfdbe",
+        "pcm_sha256": "a6fc81121be555022e00a6985c328ec3497686ab5e3150184deaa519fcdc2e28",
+        "historical": false,
+        "source": "R8009_M8028",
+        "seconds": 69.37
+      },
+      "i": {
+        "uncollapsed_errors": 37,
+        "CER": {
+          "N": 231,
+          "H": 225,
+          "S": 9,
+          "D": 17,
+          "I": 11,
+          "CER": 0.16017316017316016
+        },
+        "cpCER": {
+          "N": 231,
+          "H": 225,
+          "S": 6,
+          "I": 6,
+          "D": 12,
+          "CER": 0.1038961038961039
+        },
+        "folded": 0,
+        "sha256": "d5ffb6837f91cede59ad28b953152538b67df3a6718730efcb75da1403884dce",
+        "pcm_sha256": "d3791fd21902eea21f7dad51776d9aaf874eb6bbdd804eb19a1085521beddff0",
+        "historical": false,
+        "source": "R8008_M8015",
+        "seconds": 60.38
+      },
+      "j": {
+        "uncollapsed_errors": 7,
+        "CER": {
+          "N": 278,
+          "H": 275,
+          "S": 2,
+          "D": 4,
+          "I": 1,
+          "CER": 0.025179856115107913
+        },
+        "cpCER": {
+          "N": 278,
+          "H": 275,
+          "S": 2,
+          "I": 1,
+          "D": 4,
+          "CER": 0.025179856115107913
+        },
+        "folded": 0,
+        "sha256": "79c71e9201e720371cf1270218f53fc841bca45d90ffab12a95f67e7f5ac1aaa",
+        "pcm_sha256": "3c5efe15f167046d8fb389f9fa8acb96b7277911291325a96ded6614eed6d7d5",
+        "historical": false,
+        "source": "R8008_M8017",
+        "seconds": 61.66
+      },
+      "k": {
+        "uncollapsed_errors": 16,
+        "CER": {
+          "N": 256,
+          "H": 257,
+          "S": 7,
+          "D": 4,
+          "I": 5,
+          "CER": 0.0625
+        },
+        "cpCER": {
+          "N": 256,
+          "H": 257,
+          "S": 7,
+          "I": 3,
+          "D": 2,
+          "CER": 0.046875
+        },
+        "folded": 0,
+        "sha256": "23a128766dcfc0f5e49ea20ab373da85022ed5a8e83fe0723f29f0197ef846fb",
+        "pcm_sha256": "821576577cf8e7fb351fdbdcc04d74cdd33b3b2e9543d5e030b8c47b75198d4f",
+        "historical": false,
+        "source": "R8009_M8022",
+        "seconds": 59.145
+      },
+      "l": {
+        "uncollapsed_errors": 38,
+        "CER": {
+          "N": 265,
+          "H": 265,
+          "S": 5,
+          "D": 5,
+          "I": 5,
+          "CER": 0.05660377358490566
+        },
+        "cpCER": {
+          "N": 265,
+          "H": 265,
+          "S": 5,
+          "I": 10,
+          "D": 10,
+          "CER": 0.09433962264150944
+        },
+        "folded": 1,
+        "sha256": "42aaa73237072e67dcd7c0f444c8c519c300de974b81d33fc82ff129b7133259",
+        "pcm_sha256": "eea6a31d8696349a1983ee0bd9ef91c673d0e618065618c9b13c4889433ee9aa",
+        "historical": false,
+        "source": "R8009_M8023",
+        "seconds": 59.8
+      },
+      "m": {
+        "uncollapsed_errors": 14,
+        "CER": {
+          "N": 292,
+          "H": 294,
+          "S": 8,
+          "D": 2,
+          "I": 4,
+          "CER": 0.04794520547945205
+        },
+        "cpCER": {
+          "N": 292,
+          "H": 294,
+          "S": 8,
+          "I": 4,
+          "D": 2,
+          "CER": 0.04794520547945205
+        },
+        "folded": 0,
+        "sha256": "0fe9e2920a6a5beb097755fd7093788e0874bccad57fe02f55c22e621c53cba2",
+        "pcm_sha256": "bb82d3daacebea071f209b3f0b548888ac6483abc1d364e95ce1e61f2d730fd4",
+        "historical": false,
+        "source": "R8009_M8025",
+        "seconds": 65.27
+      },
+      "n": {
+        "uncollapsed_errors": 7,
+        "CER": {
+          "N": 274,
+          "H": 274,
+          "S": 5,
+          "D": 1,
+          "I": 1,
+          "CER": 0.025547445255474453
+        },
+        "cpCER": {
+          "N": 274,
+          "H": 274,
+          "S": 5,
+          "I": 1,
+          "D": 1,
+          "CER": 0.025547445255474453
+        },
+        "folded": 0,
+        "sha256": "ff97707c8c74d528d2ee726b7f9d1d26c5235fe3345e10c6eca8246c9d1c97ab",
+        "pcm_sha256": "a973a1d9b0515a6f3da5ad4ea0683f8d3b35ef86596cf42283a679dee5537643",
+        "historical": false,
+        "source": "R8009_M8026",
+        "seconds": 59.25
+      }
+    },
+    "regression": {
+      "CER": {
+        "N": 2026,
+        "H": 2015,
+        "S": 35,
+        "I": 30,
+        "D": 41,
+        "CER": 0.05231984205330701,
+        "errors": 106
+      },
+      "cpCER": {
+        "N": 2026,
+        "H": 2015,
+        "S": 36,
+        "I": 48,
+        "D": 59,
+        "CER": 0.07058242843040474,
+        "errors": 143
+      },
+      "uncollapsed_errors": 122,
+      "folded": 1
+    },
+    "discovery": {
+      "CER": {
+        "N": 765,
+        "H": 757,
+        "S": 18,
+        "I": 17,
+        "D": 25,
+        "CER": 0.0784313725490196,
+        "errors": 60
+      },
+      "cpCER": {
+        "N": 765,
+        "H": 757,
+        "S": 15,
+        "I": 10,
+        "D": 18,
+        "CER": 0.05620915032679739,
+        "errors": 43
+      },
+      "uncollapsed_errors": 60,
+      "folded": 0
+    },
+    "tail": {
+      "CER": {
+        "N": 557,
+        "H": 559,
+        "S": 13,
+        "I": 9,
+        "D": 7,
+        "CER": 0.05206463195691203,
+        "errors": 29
+      },
+      "cpCER": {
+        "N": 557,
+        "H": 559,
+        "S": 13,
+        "I": 14,
+        "D": 12,
+        "CER": 0.07001795332136446,
+        "errors": 39
+      },
+      "uncollapsed_errors": 52,
+      "folded": 1
+    },
+    "fresh": {
+      "CER": {
+        "N": 274,
+        "H": 274,
+        "S": 5,
+        "I": 1,
+        "D": 1,
+        "CER": 0.025547445255474453,
+        "errors": 7
+      },
+      "cpCER": {
+        "N": 274,
+        "H": 274,
+        "S": 5,
+        "I": 1,
+        "D": 1,
+        "CER": 0.025547445255474453,
+        "errors": 7
+      },
+      "uncollapsed_errors": 7,
+      "folded": 0
+    },
+    "all": {
+      "CER": {
+        "N": 3622,
+        "H": 3605,
+        "S": 71,
+        "I": 57,
+        "D": 74,
+        "CER": 0.05577029265599116,
+        "errors": 202
+      },
+      "cpCER": {
+        "N": 3622,
+        "H": 3605,
+        "S": 69,
+        "I": 73,
+        "D": 90,
+        "CER": 0.06405300938707896,
+        "errors": 232
+      },
+      "uncollapsed_errors": 241,
+      "folded": 2
+    }
+  },
+  "builds": {
+    "daily": {
+      "apk_sha256": "9857f358d953dfeeb8702a7a8ffa74cf77c7f95e0164d02a4ac562509ac3fa6c",
+      "bytes": 74139,
+      "offline_install_checked": true,
+      "ui": 65,
+      "voice_files": 0
+    },
+    "voice": {
+      "apk_sha256": "8360747ad6ae534a3994d95be2f3a1b827d7d47e3e6436dc0e211c6e5c158fd0",
+      "bytes": 1340153317,
+      "offline_install_checked": true,
+      "ui": 68,
+      "voice_files": 38
+    }
+  },
+  "discovery_inputs": {
+    "clip-i": {
+      "shard": 9,
+      "session": "R8008_M8015",
+      "seconds": 60.38,
+      "speakers": 3,
+      "utterances": 11,
+      "wav_sha256": "d5ffb6837f91cede59ad28b953152538b67df3a6718730efcb75da1403884dce",
+      "pcm_sha256": "d3791fd21902eea21f7dad51776d9aaf874eb6bbdd804eb19a1085521beddff0",
+      "reference_sha256": "ab905116798bb6b45006142907d5487108ca657d713a4f6baf5131c47655c07f"
+    },
+    "clip-j": {
+      "shard": 11,
+      "session": "R8008_M8017",
+      "seconds": 61.66,
+      "speakers": 3,
+      "utterances": 8,
+      "wav_sha256": "79c71e9201e720371cf1270218f53fc841bca45d90ffab12a95f67e7f5ac1aaa",
+      "pcm_sha256": "3c5efe15f167046d8fb389f9fa8acb96b7277911291325a96ded6614eed6d7d5",
+      "reference_sha256": "751c1c9f3510ade5777f0eadc6a6fceac6626fe195b77f46ecd1faacdb1f38db"
+    },
+    "clip-k": {
+      "shard": 13,
+      "session": "R8009_M8022",
+      "seconds": 59.145,
+      "speakers": 2,
+      "utterances": 24,
+      "wav_sha256": "23a128766dcfc0f5e49ea20ab373da85022ed5a8e83fe0723f29f0197ef846fb",
+      "pcm_sha256": "821576577cf8e7fb351fdbdcc04d74cdd33b3b2e9543d5e030b8c47b75198d4f",
+      "reference_sha256": "e87be5a27a80ac5c4cc74b7ede05df32e7d1f8a032b0593ae46f125a116fb926"
+    }
+  },
+  "tail_inputs": {
+    "clip-l": {
+      "shard": 14,
+      "session": "R8009_M8023",
+      "seconds": 59.8,
+      "speakers": 2,
+      "utterances": 24,
+      "wav_sha256": "42aaa73237072e67dcd7c0f444c8c519c300de974b81d33fc82ff129b7133259",
+      "pcm_sha256": "eea6a31d8696349a1983ee0bd9ef91c673d0e618065618c9b13c4889433ee9aa",
+      "reference_sha256": "224d664168f5f0a2bdd12fc2d44aba31713529745bdac33a1c928c70dad67c38"
+    },
+    "clip-m": {
+      "shard": 16,
+      "session": "R8009_M8025",
+      "seconds": 65.27,
+      "speakers": 2,
+      "utterances": 23,
+      "wav_sha256": "0fe9e2920a6a5beb097755fd7093788e0874bccad57fe02f55c22e621c53cba2",
+      "pcm_sha256": "bb82d3daacebea071f209b3f0b548888ac6483abc1d364e95ce1e61f2d730fd4",
+      "reference_sha256": "8c87fa7610408227cdc419d5eaca5fb422904ba27cfe26960c4d43d879496297"
+    }
+  },
+  "independent_inputs": {
+    "clip-n": {
+      "shard": 17,
+      "session": "R8009_M8026",
+      "seconds": 59.25,
+      "speakers": 2,
+      "utterances": 17,
+      "wav_sha256": "ff97707c8c74d528d2ee726b7f9d1d26c5235fe3345e10c6eca8246c9d1c97ab",
+      "pcm_sha256": "a973a1d9b0515a6f3da5ad4ea0683f8d3b35ef86596cf42283a679dee5537643",
+      "reference_sha256": "c6fd7ea36caf51b3c7a748af3f3084118fed35b9f6f0e37d8130135960657209"
+    }
+  }
+}

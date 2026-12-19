@@ -4,11 +4,15 @@
 
 ## 下载
 
-- [普通版 v1.7.7 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.7)
-- [独立离线语音版 v1.7.7 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.7)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
-- 本地：`exe/每日任务-v1.7.7.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
-- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `15`。请覆盖安装以保留数据，升级验证结果见本轮测试报告。普通版不申请权限，没有 INTERNET 权限。
+- [普通版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.8)
+- [独立离线语音版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.8)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
+- 本地：`exe/每日任务-v1.7.8.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
+- Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `16`。请覆盖安装以保留数据，升级验证结果见本轮测试报告。普通版不申请权限，没有 INTERNET 权限。
 - 卸载会删除本地数据，请定期导出备份。
+
+## v1.7.8 更新
+
+每日任务和独立语音版均更新至 v1.7.8（versionCode 16）。普通版同步版本号。[查看离线转写和升级测试](测试报告/v1.7.8-离线转写实测.md)。
 
 ## v1.7.7 更新
 
