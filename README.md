@@ -6,7 +6,7 @@
 
 - [普通版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/v1.7.8)
 - [独立离线语音版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.8)：不同包名，可同时安装；源码保留在 `feature/offline-voice` 分支。
-- 本地：`exe/每日任务-v1.7.8.apk`，SHA-256 见 `exe/SHA256SUMS.txt`。
+- [普通版 SHA-256 校验文件](https://github.com/weiliang-muxue/daiban-android/releases/download/v1.7.8/SHA256SUMS.txt) 与安装包在同一发布页。
 - Android 7.0（API 24）及以上，包名 `com.tiandy.daiban`，versionCode `16`。请覆盖安装以保留数据，升级验证结果见本轮测试报告。普通版不申请权限，没有 INTERNET 权限。
 - 卸载会删除本地数据，请定期导出备份。
 
@@ -93,12 +93,12 @@ python tools/verify-release-pair.py apks --build-tools <Android-build-tools目�
 tests/             Node 规则测试和 Playwright 操作测试
 测试报告/          逐项验证记录
 预览/v1.7.1/       沿用的基础任务界面预览
-exe/               签名 APK 和校验值
+exe/               build.ps1 生成的本地安装包和校验文件
 ```
 
 准备 JDK 17、Android SDK 34 / Build Tools 34.0.0，Gradle Wrapper 8.7。Gradle 直接打包 `源码/webapp`。
 
-本机保留原工具与签名备份，执行：
+在 Windows 上，准备好本地构建工具和下文所列的签名配置后，从仓库根目录运行以下命令。正式安装包从 GitHub Releases 下载。使用“源码、成果、素材”目录结构时，将正式安装包和校验文件保存在“成果”，历史版本放在“成果/历史版本”。
 
 ```powershell
 .\build.ps1
@@ -113,6 +113,8 @@ exe/               签名 APK 和校验值
 发布构建使用 `DAIBAN_KEYSTORE`、`DAIBAN_STORE_PASSWORD`、`DAIBAN_KEY_ALIAS`、`DAIBAN_KEY_PASSWORD` 指定私有签名，执行 `:app:assembleRelease`；没有签名配置会生成未签名 release 包。原版使用 Android Debug 证书，发布包继续沿用以支持覆盖升级；私钥仅在本机的 `签名备份` 目录，不上传仓库。自行生成不同签名的包无法直接覆盖已发布版本。
 
 ## 测试
+
+普通版通过 32 项核心与表格测试、[65 项界面测试](测试报告/ui-results.json)。本次复测使用浏览器模拟手机界面，离线构建成功，签名证书与 v1.7.8 正式包一致。
 
 Node.js 20+，已安装 Google Chrome：
 
