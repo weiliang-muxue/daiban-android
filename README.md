@@ -5,7 +5,7 @@
 ## 下载与独立安装
 
 - [语音版 v1.7.8 APK](https://github.com/weiliang-muxue/daiban-android/releases/tag/voice-v1.7.8)
-- 本地安装包为 `exe/语音-v1.7.8.apk`，SHA-256 校验值见 `exe/VOICE-SHA256SUMS.txt`。
+- [语音版 SHA-256 校验文件](https://github.com/weiliang-muxue/daiban-android/releases/download/voice-v1.7.8/VOICE-SHA256SUMS.txt) 与安装包在同一发布页。
 - 应用名“每日任务·语音”，包名 `com.tiandy.daiban.voice`，版本 1.7.8，versionCode 16。使用原签名，可覆盖安装正式语音版。
 - 支持 Android 7.0 及以上的 arm64-v8a 手机和 x86_64 模拟器，录音、模型推理和导出均在本机完成。
 
@@ -99,12 +99,12 @@
 源码/webapp/       与普通版相同的任务 / 统计界面，加语音入口
 源码/android/      WebView、离线语音引擎、录音与系统文件选择器
 tests/             Node 规则测试和 Playwright 操作测试
-exe/               签名 APK 和校验值
+exe/               build.ps1 生成的本地安装包和校验文件
 ```
 
 先运行 `python tools/prepare_voice.py`，再准备 JDK 17、Android SDK 34 / Build Tools 34.0.0，Gradle Wrapper 8.7。Gradle 直接打包 `源码/webapp`。
 
-本机保留原工具与签名备份，执行：
+在 Windows 上，准备好本地构建工具和下文所列的签名配置后，从仓库根目录运行以下命令。正式安装包从 GitHub Releases 下载。使用“源码、成果、素材”目录结构时，将正式安装包和校验文件保存在“成果”，历史版本放在“成果/历史版本”。
 
 ```powershell
 .\build.ps1
@@ -119,6 +119,8 @@ exe/               签名 APK 和校验值
 发布构建使用 `DAIBAN_KEYSTORE`、`DAIBAN_STORE_PASSWORD`、`DAIBAN_KEY_ALIAS`、`DAIBAN_KEY_PASSWORD` 指定私有签名，执行 `:app:assembleRelease`；没有签名配置会生成未签名 release 包。原版使用 Android Debug 证书，发布包继续沿用以支持覆盖升级；私钥仅在本机的 `签名备份` 目录，不上传仓库。自行生成不同签名的包无法直接覆盖已发布版本。
 
 ## 测试
+
+语音版通过 32 项核心与表格测试、[68 项界面测试](测试报告/ui-results.json) 和 21 项语音切分与重复发言处理检查。本次复测使用浏览器模拟手机界面，离线构建成功，签名证书与 v1.7.8 正式包一致。
 
 Node.js 20+，已安装 Google Chrome：
 
